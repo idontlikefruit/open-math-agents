@@ -1,9 +1,9 @@
 import OMAReductions.R_oeis_a083557_R1
 
 /-!
-# OEIS A083557: all returns within twelve steps
+# OEIS A083557: all returns within thirteen steps
 
-For any natural starting value, the only returns in one through twelve steps
+For any natural starting value, the only returns in one through thirteen steps
 come from the fixed point 2 or the five rotations of the cycle through 167.
 The latter return at steps five and ten.
 The general eventual-periodicity conjecture remains open.
@@ -14,7 +14,8 @@ Multiplying the one-step bounds gives Dᵢ ≤ (30002/10000)ⁱ. At a return
 of length L, Dₗ is 1 modulo 4 and every Dᵢ divides Dₗ. For each possible
 chain of divisors the identity (Dₗ − 3ᴸ)c = Aₗ determines the only candidate
 minimum. Lean checks its divisibility, size and orbit. Smaller minima are
-covered by the finite-basin theorem below.
+covered by the finite-basin theorem below. For every positive L the Boolean
+test fails exactly when an L-step return with minimum at least 10000 exists.
 
 The finite-basin proof below is adapted from bennybuoy's Apache-2.0 revision of
 proofs/oeis-a083557.R1.H1.lean (Git blob 2ed735651ed76620708b86d66e13703bde26f886).
@@ -515,10 +516,13 @@ private theorem paths_sound {m L D gap : ℕ} (hb : 10000 ≤ m) (hr : orbit m L
     simp only [if_pos hc] at hx
     exact ih (i+1) (by omega) hx
 
-private def noLargeReturn (L : ℕ) : Bool :=
-  (List.range (cap L - 3^L)).all fun j =>
-    let D := 3^L + j+1
-    if D % 4 = 1 ∧ D % 3 ≠ 0 then paths L (j+1) (divisors D) (L-1) 1 0 else true
+private def checkGap (L j : ℕ) : Bool :=
+  let D := 3^L + j+1
+  if D % 4 = 1 ∧ D % 3 ≠ 0 then paths L (j+1) (divisors D) (L-1) 1 0 else true
+
+/-- For positive L, test whether every closed walk of length L visits a value below 10000. -/
+def noLargeReturn (L : ℕ) : Bool :=
+  (List.range (cap L - 3^L)).all (checkGap L)
 
 private theorem certified_small {m L : ℕ} (hL : 0 < L) (h : orbit m L = m)
     (ht : noLargeReturn L = true) :
@@ -546,6 +550,68 @@ private theorem certified_small {m L : ℕ} (hL : 0 < L) (h : orbit m L = m)
   have ha : offset c L = (j+1)*c := by omega
   exact paths_sound hb hr hs rfl (by omega : 0 < j+1) ha (L-1) 0 (by omega) hv
 
+private theorem discarded_false_spec (c i k : ℕ)
+    (h : discarded c k (orbit c i) = false) :
+    orbit c (i+k) = c ∧ ∀ j, i ≤ j → j ≤ i+k → c ≤ orbit c j := by
+  induction k generalizing i with
+  | zero =>
+    have he : orbit c i = c := by simpa [discarded] using h
+    refine ⟨by simpa using he, ?_⟩
+    intro j hlo hhi
+    have : j = i := by omega
+    simp [this, he]
+  | succ k ih =>
+    by_cases hlo : orbit c i < c
+    · simp [discarded, hlo] at h
+    · simp only [discarded, if_neg hlo, FiniteBasin.greatest_spec] at h
+      obtain ⟨he, hm⟩ := ih (i+1) h
+      refine ⟨by rwa [show i+k.succ = (i+1)+k by omega], ?_⟩
+      intro j h₁ h₂
+      rcases Nat.eq_or_lt_of_le h₁ with rfl | hj
+      · exact Nat.le_of_not_gt hlo
+      · exact hm j (by omega) (by omega)
+
+private theorem failed_path_witness (L gap : ℕ) (ds : List ℕ) (k p a : ℕ)
+    (h : paths L gap ds k p a = false) :
+    ∃ c, 10000 ≤ c ∧ orbit c L = c ∧ ∀ j ≤ L, c ≤ orbit c j := by
+  induction k generalizing p a with
+  | zero =>
+    let c := (3*a+2*p)/gap
+    simp only [paths, leaf, Bool.or_eq_false_iff] at h
+    have hb : 10000 ≤ c ∧ discarded c L c = false :=
+      ⟨by simpa [c] using h.1.2, h.2⟩
+    obtain ⟨he, hm⟩ := discarded_false_spec c 0 L hb.2
+    exact ⟨c, hb.1, by simpa using he, fun j hj => hm j (Nat.zero_le _) (by simpa using hj)⟩
+  | succ k ih =>
+    obtain ⟨q, _, hq⟩ := List.all_eq_false.mp h
+    by_cases hq' : p ∣ q ∧ q ≤ cap (L-(k+1))
+    · exact ih q (3*a+2*p) (by simpa [hq'] using hq)
+    · simp [hq'] at hq
+
+/-- At every positive length, failure gives an actual orbit returning to its
+minimum c ≥ 10000, and every such orbit makes the test fail. -/
+theorem noLargeReturn_eq_false_iff (L : ℕ) (hL : 0 < L) :
+    noLargeReturn L = false ↔
+      ∃ c, 10000 ≤ c ∧ orbit c L = c ∧ ∀ j ≤ L, c ≤ orbit c j := by
+  constructor
+  · intro h
+    obtain ⟨j, _, hj⟩ := List.all_eq_false.mp h
+    let D := 3^L+j+1
+    change ¬ (if D%4=1 ∧ D%3≠0 then
+      paths L (j+1) (divisors D) (L-1) 1 0 else true) = true at hj
+    by_cases hd : D%4=1 ∧ D%3≠0
+    · apply failed_path_witness L (j+1) (divisors D) (L-1) 1 0
+      simpa [hd] using hj
+    · simp [hd] at hj
+  · rintro ⟨c, hb, hr, hm⟩
+    cases ht : noLargeReturn L with
+    | false => rfl
+    | true =>
+      obtain ⟨t, _, hs⟩ := certified_small hL hr ht
+      rw [← Nat.div_add_mod t L, orbit_add, orbit_mul c L (t/L) hr] at hs
+      have := hm (t%L) (Nat.mod_lt t hL).le
+      omega
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 30000 in
 private theorem check9 : noLargeReturn 9 = true := by decide +kernel
@@ -562,7 +628,24 @@ set_option maxHeartbeats 0 in
 set_option maxRecDepth 30000 in
 private theorem check12 : noLargeReturn 12 = true := by decide +kernel
 
-private theorem hits_marker_twelve {m L : ℕ} (hL : 0 < L) (h12 : L ≤ 12) (hr : orbit m L = m) :
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 30000 in
+private theorem blocks13 (q : Fin 44) :
+    (List.range 32).all (fun r => checkGap 13 (32*q.val+r)) = true := by
+  fin_cases q <;> decide +kernel
+
+private theorem check13 : noLargeReturn 13 = true := by
+  apply List.all_eq_true.mpr
+  intro j hj
+  have hcount : cap 13 - 3^13 = 1382 := by decide +kernel
+  have hj' := List.mem_range.mp hj
+  rw [hcount] at hj'
+  let q : Fin 44 := ⟨j/32, by omega⟩
+  have hr : j%32 ∈ List.range 32 := List.mem_range.mpr (by omega)
+  have h := List.all_eq_true.mp (blocks13 q) (j%32) hr
+  simpa only [q, Nat.div_add_mod] using h
+
+private theorem hits_marker_thirteen {m L : ℕ} (hL : 0 < L) (h13 : L ≤ 13) (hr : orbit m L = m) :
     ∃ t, orbit m t = 2 ∨ orbit m t = 5 ∨ orbit m t = 167 := by
   by_cases h8 : L ≤ 8
   · exact hits_marker hL h8 hr
@@ -573,18 +656,19 @@ private theorem hits_marker_twelve {m L : ℕ} (hL : 0 < L) (h12 : L ≤ 12) (hr
     · exact check10
     · exact check11
     · exact check12
+    · exact check13
   obtain ⟨t,hp,hs⟩ := certified_small hL hr hc
   obtain ⟨i,hi⟩ := FiniteBasin.reaches_cycle _ hp hs
   exact ⟨t+i,by rwa [orbit_add]⟩
 
 /-- Across every natural starting value, the only positive returns through
-twelve steps are those of the fixed point and multiples of the five-cycle. -/
-theorem short_return_through_twelve (m L : ℕ) (hL : 0 < L) (h12 : L ≤ 12) :
+thirteen steps are those of the fixed point and multiples of the five-cycle. -/
+theorem short_return_through_thirteen (m L : ℕ) (hL : 0 < L) (h13 : L ≤ 13) :
     orbit m L = m ↔ m = 2 ∨
       (5 ∣ L ∧ (m = 167 ∨ m = 503 ∨ m = 1511 ∨ m = 907 ∨ m = 389)) := by
   constructor
   · intro h
-    obtain ⟨t,ht⟩ := hits_marker_twelve hL h12 h
+    obtain ⟨t,ht⟩ := hits_marker_thirteen hL h13 h
     have hs := period_shift h t
     obtain ⟨s,hu⟩ := rotate_back hL h t
     rcases ht with h2 | h5 | h167
@@ -607,7 +691,12 @@ theorem short_return_through_twelve (m L : ℕ) (hL : 0 < L) (h12 : L ≤ 12) :
     · apply orbit_mul m 5 k
       rcases hm with rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
-/-- The original eight-step statement follows from the classification through twelve. -/
+theorem short_return_through_twelve (m L : ℕ) (hL : 0 < L) (h12 : L ≤ 12) :
+    orbit m L = m ↔ m = 2 ∨
+      (5 ∣ L ∧ (m = 167 ∨ m = 503 ∨ m = 1511 ∨ m = 907 ∨ m = 389)) :=
+  short_return_through_thirteen m L hL (by omega)
+
+/-- The original eight-step statement follows from the longer classification. -/
 theorem short_return_iff (m L : ℕ) (hL : 0 < L) (h8 : L ≤ 8) :
     orbit m L = m ↔ m = 2 ∨
       (L = 5 ∧ (m = 167 ∨ m = 503 ∨ m = 1511 ∨ m = 907 ∨ m = 389)) := by
@@ -620,3 +709,5 @@ end A083557ShortCycles
 #print axioms A083557ShortCycles.cycle_minimum_bound
 #print axioms A083557ShortCycles.short_return_iff
 #print axioms A083557ShortCycles.short_return_through_twelve
+#print axioms A083557ShortCycles.short_return_through_thirteen
+#print axioms A083557ShortCycles.noLargeReturn_eq_false_iff
