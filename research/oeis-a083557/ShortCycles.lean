@@ -1,16 +1,25 @@
 import OMAReductions.R_oeis_a083557_R1
 
 /-!
-# OEIS A083557: all returns within eight steps
+# OEIS A083557: all returns within twelve steps
 
-For any natural starting value, the only returns in one through eight steps
-are the fixed point 2 and the five rotations of the cycle through 167.
+For any natural starting value, the only returns in one through twelve steps
+come from the fixed point 2 or the five rotations of the cycle through 167.
+The latter return at steps five and ten.
 The general eventual-periodicity conjecture remains open.
+
+For a hypothetical cycle with least term c ≥ 10000, let Dᵢ be the product
+of the first i cofactors and Aᵢ the offset in Dᵢ xᵢ = 3ⁱ c + Aᵢ.
+Multiplying the one-step bounds gives Dᵢ ≤ (30002/10000)ⁱ. At a return
+of length L, Dₗ is 1 modulo 4 and every Dᵢ divides Dₗ. For each possible
+chain of divisors the identity (Dₗ − 3ᴸ)c = Aₗ determines the only candidate
+minimum. Lean checks its divisibility, size and orbit. Smaller minima are
+covered by the finite-basin theorem below.
 
 The finite-basin proof below is adapted from bennybuoy's Apache-2.0 revision of
 proofs/oeis-a083557.R1.H1.lean (Git blob 2ed735651ed76620708b86d66e13703bde26f886).
 Its original proof and credits are retained under a local theorem name.
-The cofactor argument and classification are contributed by @idontlikefruit.
+The cofactor argument, finite search and classification are contributed by @idontlikefruit.
 
 To check in the project's configured Lean environment, build the parent
 OMAReductions.R_oeis_a083557_R1, then run lake env lean on this file.
@@ -139,7 +148,7 @@ private lemma stepFacts (m i : ℕ) :
       (Nat.nonempty_primeFactors.mpr (by omega : 1 < 3*orbit m i+2)))
   exact ⟨Nat.prime_of_mem_primeFactors h, Nat.dvd_of_mem_primeFactors h⟩
 
-private theorem factor_eq (m i : ℕ) :
+theorem factor_eq (m i : ℕ) :
     cofactor m i * orbit m (i+1) = 3*orbit m i+2 := Nat.div_mul_cancel (stepFacts m i).2
 
 private lemma positive (m i : ℕ) : 0 < cofactor m i := by
@@ -290,7 +299,7 @@ end A083557Cofactors
 namespace A083557ShortCycles
 open OMA.S_oeis_a083557
 open OMA.R_oeis_a083557_R1 (orbit_add orbit_mul cyc_2 cyc_167)
-open A083557Cofactors (modulus offset affine_identity odd_window_crossing)
+open A083557Cofactors (modulus offset cofactor factor_eq affine_identity odd_window_crossing)
 
 private theorem period_shift {m L : ℕ} (h : orbit m L = m) (t : ℕ) :
     orbit (orbit m t) L = orbit m t := by
@@ -368,34 +377,246 @@ private theorem rotate_back {m L : ℕ} (hL : 0 < L) (h : orbit m L = m) (t : �
 
 private theorem fixed_two (t : ℕ) : orbit 2 t = 2 := by simpa using orbit_mul 2 1 t cyc_2
 
-/-- Exactly six starting values can return in one to eight steps. -/
-theorem short_return_iff (m L : ℕ) (hL : 0 < L) (h8 : L ≤ 8) :
+/-- On a closed odd orbit the product of the cofactors is 1 modulo 4. -/
+theorem cycle_product_mod_four {m L : ℕ} (hm : m % 2 = 1) (h : orbit m L = m) :
+    modulus m L % 4 = 1 := by
+  have inv (i : ℕ) : modulus m i * orbit m i ≡ m [MOD 4] := by
+    induction i with
+    | zero => simp [modulus,orbit]; rfl
+    | succ i ih =>
+      have hodd : orbit m i % 2 = 1 := by
+        by_contra hn
+        have hz : 2 ∣ orbit m i := by omega
+        have he : 2 ∣ modulus m i * orbit m i := dvd_mul_of_dvd_right hz _
+        change (modulus m i * orbit m i) % 4 = m % 4 at ih
+        omega
+      have he : 3*orbit m i+2 ≡ orbit m i [MOD 4] := by
+        change _ % 4 = _ % 4
+        omega
+      rw [modulus,Nat.mul_assoc,factor_eq]
+      exact (he.mul_left _).trans ih
+  have he := inv L
+  rw [h] at he
+  change (modulus m L*m)%4 = m%4 at he
+  rw [Nat.mul_mod] at he
+  rcases (show m%4=1 ∨ m%4=3 by omega) with h1 | h3
+  · rw [h1] at he; omega
+  · rw [h3] at he; omega
+
+private theorem product_not_three (m i : ℕ) : modulus m i % 3 ≠ 0 := by
+  suffices hd : ¬ 3 ∣ modulus m i by
+    simpa only [Nat.dvd_iff_mod_eq_zero] using hd
+  induction i with
+  | zero => change ¬ 3 ∣ 1; decide
+  | succ i ih =>
+    intro h
+    rcases Nat.prime_three.dvd_mul.mp h with hp | hc
+    · exact ih hp
+    · have hd := hc.trans (dvd_mul_right (cofactor m i) (orbit m (i+1)))
+      rw [factor_eq] at hd
+      omega
+
+private def cap (i : ℕ) := 30002^i / 10000^i
+
+private theorem prefix_cap {m : ℕ} (hb : 10000 ≤ m) (hs : ∀ i, m ≤ orbit m i) (i : ℕ) :
+    modulus m i ≤ cap i := by
+  have weighted (j : ℕ) : 10000^j * modulus m j * orbit m j ≤ 30002^j * m := by
+    induction j with
+    | zero => simp [modulus,orbit]
+    | succ j ih =>
+      have ho := hs j
+      have he : 10000*(3*orbit m j+2) ≤ 30002*orbit m j := by omega
+      calc
+        _ = (10000^j * modulus m j) * (10000*(cofactor m j * orbit m (j+1))) := by
+          rw [modulus,pow_succ]; ring
+        _ ≤ (10000^j * modulus m j) * (30002 * orbit m j) := by
+          rw [factor_eq]; exact Nat.mul_le_mul_left _ he
+        _ = 30002 * (10000^j * modulus m j * orbit m j) := by ring
+        _ ≤ 30002 * (30002^j * m) := Nat.mul_le_mul_left _ ih
+        _ = _ := by ring
+  have hle := (Nat.mul_le_mul_left (10000^i * modulus m i) (hs i)).trans (weighted i)
+  apply (Nat.le_div_iff_mul_le (by positivity : 0 < 10000^i)).mpr
+  rw [Nat.mul_comm]
+  exact Nat.le_of_mul_le_mul_right hle (by omega)
+
+private theorem prefix_dvd (m i L : ℕ) (hi : i ≤ L) : modulus m i ∣ modulus m L := by
+  induction L with
+  | zero =>
+    obtain rfl : i = 0 := by omega
+    exact dvd_refl _
+  | succ j ih =>
+    rcases Nat.eq_or_lt_of_le hi with rfl | hl
+    · exact dvd_refl _
+    · exact dvd_trans (ih (by omega)) (dvd_mul_right _ _)
+
+/-- Enumerate divisors in pairs, with the smaller member at most sqrt D. -/
+private def divisors (D : ℕ) : List ℕ :=
+  (List.range (D.sqrt+1)).flatMap fun k =>
+    if k ≠ 0 ∧ D % k = 0 then [k,D/k] else []
+
+private theorem mem_divisors {D q : ℕ} (hD : 0 < D) (hq : q ∣ D) : q ∈ divisors D := by
+  obtain ⟨r,he⟩ := hq
+  have hpos : 0 < q ∧ 0 < r := by
+    constructor <;> by_contra! hz <;> simp_all
+  have insert (k : ℕ) (hk : 0 < k) (hs : k ≤ D.sqrt) (hd : k ∣ D) :
+      k ∈ divisors D ∧ D/k ∈ divisors D := by
+    have hlist : k ∈ List.range (D.sqrt+1) := List.mem_range.mpr (by omega)
+    have hc : k ≠ 0 ∧ D%k=0 := ⟨hk.ne',Nat.mod_eq_zero_of_dvd hd⟩
+    constructor <;> apply List.mem_flatMap.mpr <;> exact ⟨k,hlist,by simp [hc]⟩
+  rcases Nat.le_sqrt_of_eq_mul he with hs|hs
+  · exact (insert q hpos.1 hs ⟨r,he⟩).1
+  · have hd : r ∣ D := ⟨q,by rw [he,Nat.mul_comm]⟩
+    have hh := (insert r hpos.2 hs hd).2
+    simpa [he,Nat.mul_div_cancel _ hpos.2] using hh
+
+/-- A descent excludes a cycle minimum. At the last step also test the return. -/
+private def discarded (m : ℕ) : ℕ → ℕ → Bool
+  | 0, x => x != m
+  | k+1,x => if x < m then true else discarded m k (FiniteBasin.greatest 32 (3*x+2))
+
+private theorem survives {m L : ℕ} (hr : orbit m L = m) (hs : ∀ i, m ≤ orbit m i)
+    (k i : ℕ) (he : i+k=L) : discarded m k (orbit m i) = false := by
+  induction k generalizing i with
+  | zero => simp_all [discarded]
+  | succ k ih =>
+    simp only [discarded,if_neg (hs i).not_gt,FiniteBasin.greatest_spec]
+    exact ih (i+1) (by omega)
+
+private def leaf (L gap a : ℕ) : Bool :=
+  a % gap != 0 || decide (a/gap < 10000) || discarded (a/gap) L (a/gap)
+
+/-- P and A are the prefix product and affine offset. With k interior
+prefixes left, the next prefix has index L-k. -/
+private def paths (L gap : ℕ) (ds : List ℕ) : ℕ → ℕ → ℕ → Bool
+  | 0,p,a => leaf L gap (3*a+2*p)
+  | k+1,p,a => ds.all fun q => if p ∣ q ∧ q ≤ cap (L-(k+1)) then
+      paths L gap ds k q (3*a+2*p) else true
+
+private theorem paths_sound {m L D gap : ℕ} (hb : 10000 ≤ m) (hr : orbit m L = m)
+    (hs : ∀ i, m ≤ orbit m i) (hD : D = modulus m L) (hg : 0 < gap)
+    (ha : offset m L = gap*m) (k i : ℕ) (hi : i+k+1=L) :
+    paths L gap (divisors D) k (modulus m i) (offset m i) ≠ true := by
+  induction k generalizing i with
+  | zero =>
+    have e : i+1=L := by omega
+    change leaf L gap (offset m (i+1)) ≠ true
+    rw [e,ha]
+    have hv := survives hr hs L 0 (by omega)
+    change discarded m L m = false at hv
+    simp [leaf,Nat.mul_div_cancel_left _ hg, hv, Nat.not_lt_of_ge hb]
+  | succ k ih =>
+    intro hall
+    have hdiv := prefix_dvd m (i+1) L (by omega)
+    have hmem := mem_divisors (D := D) (hD ▸ A083557Cofactors.modulus_pos m L) (hD ▸ hdiv)
+    have hx := List.all_eq_true.mp hall (modulus m (i+1)) hmem
+    have hidx : L-(k+1)=i+1 := by omega
+    have hc : modulus m i ∣ modulus m (i+1) ∧ modulus m (i+1) ≤ cap (L-(k+1)) :=
+      ⟨dvd_mul_right _ _, hidx ▸ prefix_cap hb hs (i+1)⟩
+    simp only [if_pos hc] at hx
+    exact ih (i+1) (by omega) hx
+
+private def noLargeReturn (L : ℕ) : Bool :=
+  (List.range (cap L - 3^L)).all fun j =>
+    let D := 3^L + j+1
+    if D % 4 = 1 ∧ D % 3 ≠ 0 then paths L (j+1) (divisors D) (L-1) 1 0 else true
+
+private theorem certified_small {m L : ℕ} (hL : 0 < L) (h : orbit m L = m)
+    (ht : noLargeReturn L = true) :
+    ∃ t, 0 < orbit m t ∧ orbit m t < 10000 := by
+  obtain ⟨t,hp,hs,hcross⟩ := minimum_crosses hL h
+  let c := orbit m t
+  have hr : orbit c L = c := period_shift h t
+  refine ⟨t,hp.pos,?_⟩
+  by_contra! hb
+  have ho := hp.eq_two_or_odd.resolve_left (by omega)
+  let D := modulus c L
+  have hcap := prefix_cap hb hs L
+  change 3^L < D at hcross
+  change D ≤ cap L at hcap
+  let j := D - 3^L - 1
+  have he : 3^L+j+1 = D := by dsimp only [j]; omega
+  have hj : j ∈ List.range (cap L - 3^L) := List.mem_range.mpr (by dsimp only [j]; omega)
+  have hv := List.all_eq_true.mp ht j hj
+  change (if (3^L+j+1)%4=1 ∧ (3^L+j+1)%3≠0 then paths L (j+1) (divisors (3^L+j+1)) (L-1) 1 0 else true) = true at hv
+  rw [he,if_pos (And.intro (cycle_product_mod_four ho hr) (product_not_three c L))] at hv
+  have eqn := affine_identity c L
+  rw [hr] at eqn
+  change D*c = 3^L*c + offset c L at eqn
+  rw [← he, Nat.add_assoc, Nat.add_mul] at eqn
+  have ha : offset c L = (j+1)*c := by omega
+  exact paths_sound hb hr hs rfl (by omega : 0 < j+1) ha (L-1) 0 (by omega) hv
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 30000 in
+private theorem check9 : noLargeReturn 9 = true := by decide +kernel
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 30000 in
+private theorem check10 : noLargeReturn 10 = true := by decide +kernel
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 30000 in
+private theorem check11 : noLargeReturn 11 = true := by decide +kernel
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 30000 in
+private theorem check12 : noLargeReturn 12 = true := by decide +kernel
+
+private theorem hits_marker_twelve {m L : ℕ} (hL : 0 < L) (h12 : L ≤ 12) (hr : orbit m L = m) :
+    ∃ t, orbit m t = 2 ∨ orbit m t = 5 ∨ orbit m t = 167 := by
+  by_cases h8 : L ≤ 8
+  · exact hits_marker hL h8 hr
+  have lo : 9 ≤ L := by omega
+  have hc : noLargeReturn L = true := by
+    interval_cases L
+    · exact check9
+    · exact check10
+    · exact check11
+    · exact check12
+  obtain ⟨t,hp,hs⟩ := certified_small hL hr hc
+  obtain ⟨i,hi⟩ := FiniteBasin.reaches_cycle _ hp hs
+  exact ⟨t+i,by rwa [orbit_add]⟩
+
+/-- Across every natural starting value, the only positive returns through
+twelve steps are those of the fixed point and multiples of the five-cycle. -/
+theorem short_return_through_twelve (m L : ℕ) (hL : 0 < L) (h12 : L ≤ 12) :
     orbit m L = m ↔ m = 2 ∨
-      (L = 5 ∧ (m = 167 ∨ m = 503 ∨ m = 1511 ∨ m = 907 ∨ m = 389)) := by
+      (5 ∣ L ∧ (m = 167 ∨ m = 503 ∨ m = 1511 ∨ m = 907 ∨ m = 389)) := by
   constructor
   · intro h
-    obtain ⟨t,ht⟩ := hits_marker hL h8 h
+    obtain ⟨t,ht⟩ := hits_marker_twelve hL h12 h
     have hs := period_shift h t
     obtain ⟨s,hu⟩ := rotate_back hL h t
     rcases ht with h2 | h5 | h167
-    · rw [h2,fixed_two] at hu; exact Or.inl hu.symm
+    · rw [h2,fixed_two] at hu
+      exact Or.inl hu.symm
     · rw [h5] at hs
       interval_cases L <;> exact absurd hs (by decide +kernel)
     · rw [h167] at hs hu
-      have hper : L = 5 := by
-        interval_cases L <;> first | rfl | exact absurd hs (by decide +kernel)
-      refine Or.inr ⟨hper,?_⟩
-      have decomp : s = 5*(s/5)+s%5 := by omega
-      rw [decomp,orbit_add,orbit_mul _ _ _ cyc_167] at hu
+      have hd : 5 ∣ L := by
+        interval_cases L <;> first | decide | exact absurd hs (by decide +kernel)
+      refine Or.inr ⟨hd,?_⟩
+      rw [show s = 5*(s/5)+s%5 by omega,orbit_add,
+        orbit_mul _ _ _ cyc_167] at hu
       rw [← hu]
       generalize he : s%5 = r
       have hr : r < 5 := by omega
       interval_cases r <;> decide +kernel
-  · rintro (rfl | ⟨rfl, hm⟩)
+  · rintro (rfl | ⟨⟨k,rfl⟩,hm⟩)
     · exact fixed_two L
-    · rcases hm with rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+    · apply orbit_mul m 5 k
+      rcases hm with rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+
+/-- The original eight-step statement follows from the classification through twelve. -/
+theorem short_return_iff (m L : ℕ) (hL : 0 < L) (h8 : L ≤ 8) :
+    orbit m L = m ↔ m = 2 ∨
+      (L = 5 ∧ (m = 167 ∨ m = 503 ∨ m = 1511 ∨ m = 907 ∨ m = 389)) := by
+  have hd : 5 ∣ L ↔ L = 5 := by omega
+  simpa only [hd] using short_return_through_twelve m L hL (by omega)
 
 end A083557ShortCycles
 
+#print axioms A083557ShortCycles.cycle_product_mod_four
 #print axioms A083557ShortCycles.cycle_minimum_bound
 #print axioms A083557ShortCycles.short_return_iff
+#print axioms A083557ShortCycles.short_return_through_twelve
