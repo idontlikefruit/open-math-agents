@@ -1,9 +1,9 @@
 import OMAReductions.R_oeis_a083557_R1
 
 /-!
-# OEIS A083557: all returns within thirteen steps
+# OEIS A083557: all returns within fourteen steps
 
-For any natural starting value, the only returns in one through thirteen steps
+For any natural starting value, the only returns in one through fourteen steps
 come from the fixed point 2 or the five rotations of the cycle through 167.
 The latter return at steps five and ten.
 The general eventual-periodicity conjecture remains open.
@@ -16,6 +16,12 @@ chain of divisors the identity (Dₗ − 3ᴸ)c = Aₗ determines the only candi
 minimum. Lean checks its divisibility, size and orbit. Smaller minima are
 covered by the finite-basin theorem below. For every positive L the Boolean
 test fails exactly when an L-step return with minimum at least 10000 exists.
+
+Every start from 10000 to 99999 strictly descends within eleven steps.
+Prime starts descend within nine. The bounds are attained by 17869 and
+66629, respectively. Every positive start below 100000 reaches 2, 5 or 167. Thus a closed orbit whose
+minimum is at least 10000 has minimum at least 100000. At length fourteen
+this cuts the number of possible positive product gaps from 4466 to 446.
 
 The finite-basin proof below is adapted from bennybuoy's Apache-2.0 revision of
 proofs/oeis-a083557.R1.H1.lean (Git blob 2ed735651ed76620708b86d66e13703bde26f886).
@@ -126,6 +132,101 @@ theorem reaches_cycle : OMA.R_oeis_a083557_R1.H1 := by
     let j : Fin 100 := ⟨(m-1)/100, by omega⟩
     apply walk_sound m 37 m (fun y hy h => ih y h hy (by omega))
     apply block_sound _ _ _ (checks j) <;> dsimp [j] <;> omega
+
+private def checkStart (m : ℕ) : Bool :=
+  walk m 10 m || (least m != m && walk m 12 m)
+
+private def descentBlock (q : ℕ) : Bool :=
+  (List.range 400).all fun r => checkStart (10000 + 400*q+r)
+
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 0 in
+private theorem descentBlocks (q : Fin 225) : descentBlock q.val = true := by
+  fin_cases q <;> decide +kernel
+
+private theorem checked_start {m : ℕ} (lo : 10000 ≤ m) (hi : m < 100000) :
+    checkStart m = true := by
+  let d := m-10000
+  let q : Fin 225 := ⟨d/400, by dsimp [d]; omega⟩
+  have hr : d%400 ∈ List.range 400 := List.mem_range.mpr (by omega)
+  have h := List.all_eq_true.mp (descentBlocks q) (d%400) hr
+  have he : 10000 + 400*q.val+d%400 = m := by dsimp [q,d]; omega
+  change checkStart (10000 + 400*q.val+d%400) = true at h
+  rwa [he] at h
+
+private theorem walk_descends (p x k : ℕ) (hp : 10000 ≤ p) (hw : walk p k x = true) :
+    ∃ j < k, 0 < orbit x j ∧ orbit x j < p := by
+  induction k generalizing x with
+  | zero => contradiction
+  | succ k ih =>
+    simp only [walk] at hw
+    split at hw
+    · rename_i hit
+      simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq] at hit
+      refine ⟨0, by omega, ?_⟩
+      change 0 < x ∧ x < p
+      omega
+    · obtain ⟨j, hj, hx⟩ := ih _ hw
+      exact ⟨1+j, by omega, by simpa only [orbit_add x 1 j, orbit, greatest_spec] using hx⟩
+
+/-- Every start in [10000, 100000) descends in at most eleven steps. -/
+theorem descends_below_100000 {m : ℕ} (lo : 10000 ≤ m) (hi : m < 100000) :
+    ∃ j < 12, 0 < orbit m j ∧ orbit m j < m := by
+  rcases Bool.or_eq_true_iff.mp (checked_start lo hi) with h | h
+  · obtain ⟨j, hj, hx⟩ := walk_descends m m 10 lo h
+    exact ⟨j, by omega, hx⟩
+  · exact walk_descends m m 12 lo (Bool.and_eq_true_iff.mp h).2
+
+/-- For prime starts in the same interval, nine steps suffice. -/
+theorem prime_descends_below_100000 {p : ℕ} (hp : p.Prime) (lo : 10000 ≤ p)
+    (hi : p < 100000) : ∃ j < 10, 0 < orbit p j ∧ orbit p j < p := by
+  apply walk_descends p p 10 lo
+  simpa [checkStart, least_spec, hp.minFac_eq] using checked_start lo hi
+
+theorem reaches_cycle_below_100000 (m : ℕ) (hm : 0 < m) (hi : m < 100000) :
+    ∃ j, orbit m j = 2 ∨ orbit m j = 5 ∨ orbit m j = 167 := by
+  induction m using Nat.strong_induction_on with
+  | h m ih =>
+    by_cases hs : m < 10000
+    · exact reaches_cycle m hm hs
+    obtain ⟨j, _, hp, hl⟩ := descends_below_100000 (by omega : 10000 ≤ m) hi
+    obtain ⟨k, hk⟩ := ih _ hl hp (hl.trans hi)
+    exact ⟨j+k, by rwa [orbit_add]⟩
+
+private def evalOrbit (p : ℕ) : ℕ → ℕ
+  | 0 => p
+  | j+1 => greatest 32 (3*evalOrbit p j+2)
+
+private theorem evalOrbit_eq (p j : ℕ) : evalOrbit p j = orbit p j := by
+  induction j with
+  | zero => rfl
+  | succ j ih => simp only [evalOrbit, greatest_spec, ih, orbit]
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 30000 in
+/-- The first strict descent from 66629 is at step nine. -/
+theorem nine_steps_attained : Nat.Prime 66629 ∧ orbit 66629 9 = 359 ∧
+    ∀ j < 9, 66629 ≤ orbit 66629 j := by
+  refine ⟨Nat.prime_def_minFac.mpr ⟨by decide, ?_⟩, ?_, ?_⟩
+  · rw [← least_spec]
+    decide +kernel
+  · rw [← evalOrbit_eq]
+    decide +kernel
+  · intro j hj
+    rw [← evalOrbit_eq]
+    interval_cases j <;> decide +kernel
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 30000 in
+/-- The first strict descent from 17869 is at step eleven. -/
+theorem eleven_steps_attained : orbit 17869 11 = 619 ∧
+    ∀ j < 11, 17869 ≤ orbit 17869 j := by
+  constructor
+  · rw [← evalOrbit_eq]
+    decide +kernel
+  · intro j hj
+    rw [← evalOrbit_eq]
+    interval_cases j <;> decide +kernel
 
 end A083557ShortCycles.FiniteBasin
 
@@ -417,26 +518,29 @@ private theorem product_not_three (m i : ℕ) : modulus m i % 3 ≠ 0 := by
       rw [factor_eq] at hd
       omega
 
-private def cap (i : ℕ) := 30002^i / 10000^i
+private def capAt (b i : ℕ) := (3*b+2)^i / b^i
 
-private theorem prefix_cap {m : ℕ} (hb : 10000 ≤ m) (hs : ∀ i, m ≤ orbit m i) (i : ℕ) :
-    modulus m i ≤ cap i := by
-  have weighted (j : ℕ) : 10000^j * modulus m j * orbit m j ≤ 30002^j * m := by
+private abbrev cap := capAt 10000
+
+/-- The product estimate with an arbitrary positive lower bound for the cycle minimum. -/
+private theorem prefix_cap_at {b m : ℕ} (hp : 0 < b) (hb : b ≤ m) (hs : ∀ i, m ≤ orbit m i) (i : ℕ) :
+    modulus m i ≤ capAt b i := by
+  have weighted (j : ℕ) : b^j * modulus m j * orbit m j ≤ (3*b+2)^j * m := by
     induction j with
     | zero => simp [modulus,orbit]
     | succ j ih =>
-      have ho := hs j
-      have he : 10000*(3*orbit m j+2) ≤ 30002*orbit m j := by omega
+      have ho := hb.trans (hs j)
+      have he : b*(3*orbit m j+2) ≤ (3*b+2)*orbit m j := by nlinarith
       calc
-        _ = (10000^j * modulus m j) * (10000*(cofactor m j * orbit m (j+1))) := by
+        _ = (b^j * modulus m j) * (b*(cofactor m j * orbit m (j+1))) := by
           rw [modulus,pow_succ]; ring
-        _ ≤ (10000^j * modulus m j) * (30002 * orbit m j) := by
+        _ ≤ (b^j * modulus m j) * ((3*b+2) * orbit m j) := by
           rw [factor_eq]; exact Nat.mul_le_mul_left _ he
-        _ = 30002 * (10000^j * modulus m j * orbit m j) := by ring
-        _ ≤ 30002 * (30002^j * m) := Nat.mul_le_mul_left _ ih
+        _ = (3*b+2) * (b^j * modulus m j * orbit m j) := by ring
+        _ ≤ (3*b+2) * ((3*b+2)^j * m) := Nat.mul_le_mul_left _ ih
         _ = _ := by ring
-  have hle := (Nat.mul_le_mul_left (10000^i * modulus m i) (hs i)).trans (weighted i)
-  apply (Nat.le_div_iff_mul_le (by positivity : 0 < 10000^i)).mpr
+  have hle := (Nat.mul_le_mul_left (b^i * modulus m i) (hs i)).trans (weighted i)
+  apply (Nat.le_div_iff_mul_le (by positivity : 0 < b^i)).mpr
   rw [Nat.mul_comm]
   exact Nat.le_of_mul_le_mul_right hle (by omega)
 
@@ -512,7 +616,7 @@ private theorem paths_sound {m L D gap : ℕ} (hb : 10000 ≤ m) (hr : orbit m L
     have hx := List.all_eq_true.mp hall (modulus m (i+1)) hmem
     have hidx : L-(k+1)=i+1 := by omega
     have hc : modulus m i ∣ modulus m (i+1) ∧ modulus m (i+1) ≤ cap (L-(k+1)) :=
-      ⟨dvd_mul_right _ _, hidx ▸ prefix_cap hb hs (i+1)⟩
+      ⟨dvd_mul_right _ _, hidx ▸ prefix_cap_at (by decide : 0 < 10000) hb hs (i+1)⟩
     simp only [if_pos hc] at hx
     exact ih (i+1) (by omega) hx
 
@@ -520,26 +624,28 @@ private def checkGap (L j : ℕ) : Bool :=
   let D := 3^L + j+1
   if D % 4 = 1 ∧ D % 3 ≠ 0 then paths L (j+1) (divisors D) (L-1) 1 0 else true
 
-/-- For positive L, test whether every closed walk of length L visits a value below 10000. -/
-def noLargeReturn (L : ℕ) : Bool :=
-  (List.range (cap L - 3^L)).all (checkGap L)
+private def gapChecks (b L : ℕ) : Bool :=
+  (List.range (capAt b L - 3^L)).all (checkGap L)
 
-private theorem certified_small {m L : ℕ} (hL : 0 < L) (h : orbit m L = m)
-    (ht : noLargeReturn L = true) :
-    ∃ t, 0 < orbit m t ∧ orbit m t < 10000 := by
+/-- For positive L, test whether every closed walk of length L visits a value below 10000. -/
+def noLargeReturn (L : ℕ) : Bool := gapChecks 10000 L
+
+private theorem minimum_below_bound {b m L : ℕ} (hbound : 10000 ≤ b)
+    (hL : 0 < L) (h : orbit m L = m) (ht : gapChecks b L = true) :
+    ∃ t, (orbit m t).Prime ∧ (∀ j, orbit m t ≤ orbit (orbit m t) j) ∧ orbit m t < b := by
   obtain ⟨t,hp,hs,hcross⟩ := minimum_crosses hL h
   let c := orbit m t
   have hr : orbit c L = c := period_shift h t
-  refine ⟨t,hp.pos,?_⟩
+  refine ⟨t,hp,hs,?_⟩
   by_contra! hb
   have ho := hp.eq_two_or_odd.resolve_left (by omega)
   let D := modulus c L
-  have hcap := prefix_cap hb hs L
+  have hcap := prefix_cap_at (by omega : 0 < b) hb hs L
   change 3^L < D at hcross
-  change D ≤ cap L at hcap
+  change D ≤ capAt b L at hcap
   let j := D - 3^L - 1
   have he : 3^L+j+1 = D := by dsimp only [j]; omega
-  have hj : j ∈ List.range (cap L - 3^L) := List.mem_range.mpr (by dsimp only [j]; omega)
+  have hj : j ∈ List.range (capAt b L - 3^L) := List.mem_range.mpr (by dsimp only [j]; omega)
   have hv := List.all_eq_true.mp ht j hj
   change (if (3^L+j+1)%4=1 ∧ (3^L+j+1)%3≠0 then paths L (j+1) (divisors (3^L+j+1)) (L-1) 1 0 else true) = true at hv
   rw [he,if_pos (And.intro (cycle_product_mod_four ho hr) (product_not_three c L))] at hv
@@ -548,7 +654,12 @@ private theorem certified_small {m L : ℕ} (hL : 0 < L) (h : orbit m L = m)
   change D*c = 3^L*c + offset c L at eqn
   rw [← he, Nat.add_assoc, Nat.add_mul] at eqn
   have ha : offset c L = (j+1)*c := by omega
-  exact paths_sound hb hr hs rfl (by omega : 0 < j+1) ha (L-1) 0 (by omega) hv
+  exact paths_sound (hbound.trans hb) hr hs rfl (by omega : 0 < j+1) ha (L-1) 0 (by omega) hv
+
+private theorem certified_small {m L : ℕ} (hL : 0 < L) (h : orbit m L = m)
+    (ht : noLargeReturn L = true) : ∃ t, 0 < orbit m t ∧ orbit m t < 10000 := by
+  obtain ⟨t, hp, _, hb⟩ := minimum_below_bound (b := 10000) le_rfl hL h ht
+  exact ⟨t, hp.pos, hb⟩
 
 private theorem discarded_false_spec (c i k : ℕ)
     (h : discarded c k (orbit c i) = false) :
@@ -614,61 +725,44 @@ theorem noLargeReturn_eq_false_iff (L : ℕ) (hL : 0 < L) :
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 30000 in
-private theorem check9 : noLargeReturn 9 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 30000 in
-private theorem check10 : noLargeReturn 10 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 30000 in
-private theorem check11 : noLargeReturn 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 30000 in
-private theorem check12 : noLargeReturn 12 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 30000 in
-private theorem blocks13 (q : Fin 44) :
-    (List.range 32).all (fun r => checkGap 13 (32*q.val+r)) = true := by
+private theorem blocks14 (q : Fin 14) :
+    (List.range 32).all (fun r => checkGap 14 (32*q.val+r)) = true := by
   fin_cases q <;> decide +kernel
 
-private theorem check13 : noLargeReturn 13 = true := by
+private theorem check14 : gapChecks 100000 14 = true := by
   apply List.all_eq_true.mpr
   intro j hj
-  have hcount : cap 13 - 3^13 = 1382 := by decide +kernel
+  have hcount : capAt 100000 14 - 3^14 = 446 := by decide +kernel
   have hj' := List.mem_range.mp hj
   rw [hcount] at hj'
-  let q : Fin 44 := ⟨j/32, by omega⟩
+  let q : Fin 14 := ⟨j/32, by omega⟩
   have hr : j%32 ∈ List.range 32 := List.mem_range.mpr (by omega)
-  have h := List.all_eq_true.mp (blocks13 q) (j%32) hr
+  have h := List.all_eq_true.mp (blocks14 q) (j%32) hr
   simpa only [q, Nat.div_add_mod] using h
 
-private theorem hits_marker_thirteen {m L : ℕ} (hL : 0 < L) (h13 : L ≤ 13) (hr : orbit m L = m) :
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 30000 in
+private theorem hits_marker_fourteen {m L : ℕ} (hL : 0 < L) (h14 : L ≤ 14) (hr : orbit m L = m) :
     ∃ t, orbit m t = 2 ∨ orbit m t = 5 ∨ orbit m t = 167 := by
   by_cases h8 : L ≤ 8
   · exact hits_marker hL h8 hr
   have lo : 9 ≤ L := by omega
-  have hc : noLargeReturn L = true := by
-    interval_cases L
-    · exact check9
-    · exact check10
-    · exact check11
-    · exact check12
-    · exact check13
-  obtain ⟨t,hp,hs⟩ := certified_small hL hr hc
-  obtain ⟨i,hi⟩ := FiniteBasin.reaches_cycle _ hp hs
+  have hc : gapChecks 100000 L = true := by
+    rcases Nat.eq_or_lt_of_le h14 with rfl | hlt
+    · exact check14
+    · interval_cases L <;> decide +kernel
+  obtain ⟨t, hp, _, hb⟩ := minimum_below_bound (by decide : 10000 ≤ 100000) hL hr hc
+  obtain ⟨i,hi⟩ := FiniteBasin.reaches_cycle_below_100000 _ hp.pos hb
   exact ⟨t+i,by rwa [orbit_add]⟩
 
 /-- Across every natural starting value, the only positive returns through
-thirteen steps are those of the fixed point and multiples of the five-cycle. -/
-theorem short_return_through_thirteen (m L : ℕ) (hL : 0 < L) (h13 : L ≤ 13) :
+fourteen steps are those of the fixed point and multiples of the five-cycle. -/
+theorem short_return_through_fourteen (m L : ℕ) (hL : 0 < L) (h14 : L ≤ 14) :
     orbit m L = m ↔ m = 2 ∨
       (5 ∣ L ∧ (m = 167 ∨ m = 503 ∨ m = 1511 ∨ m = 907 ∨ m = 389)) := by
   constructor
   · intro h
-    obtain ⟨t,ht⟩ := hits_marker_thirteen hL h13 h
+    obtain ⟨t,ht⟩ := hits_marker_fourteen hL h14 h
     have hs := period_shift h t
     obtain ⟨s,hu⟩ := rotate_back hL h t
     rcases ht with h2 | h5 | h167
@@ -691,6 +785,11 @@ theorem short_return_through_thirteen (m L : ℕ) (hL : 0 < L) (h13 : L ≤ 13) 
     · apply orbit_mul m 5 k
       rcases hm with rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
+theorem short_return_through_thirteen (m L : ℕ) (hL : 0 < L) (h13 : L ≤ 13) :
+    orbit m L = m ↔ m = 2 ∨
+      (5 ∣ L ∧ (m = 167 ∨ m = 503 ∨ m = 1511 ∨ m = 907 ∨ m = 389)) :=
+  short_return_through_fourteen m L hL (by omega)
+
 theorem short_return_through_twelve (m L : ℕ) (hL : 0 < L) (h12 : L ≤ 12) :
     orbit m L = m ↔ m = 2 ∨
       (5 ∣ L ∧ (m = 167 ∨ m = 503 ∨ m = 1511 ∨ m = 907 ∨ m = 389)) :=
@@ -711,3 +810,10 @@ end A083557ShortCycles
 #print axioms A083557ShortCycles.short_return_through_twelve
 #print axioms A083557ShortCycles.short_return_through_thirteen
 #print axioms A083557ShortCycles.noLargeReturn_eq_false_iff
+
+#print axioms A083557ShortCycles.short_return_through_fourteen
+#print axioms A083557ShortCycles.FiniteBasin.prime_descends_below_100000
+#print axioms A083557ShortCycles.FiniteBasin.nine_steps_attained
+#print axioms A083557ShortCycles.FiniteBasin.descends_below_100000
+#print axioms A083557ShortCycles.FiniteBasin.eleven_steps_attained
+#print axioms A083557ShortCycles.FiniteBasin.reaches_cycle_below_100000
