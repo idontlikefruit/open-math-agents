@@ -15,8 +15,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_248910.main := by
   have hsq := Real.sq_sqrt hη.le
   have hpos := Real.sqrt_pos.2 hη
   have hsu : Real.sqrt η < u := by
-    by_contra! hh
-    nlinarith [sq_nonneg (Real.sqrt η - u), mul_nonneg hu.le (sub_nonneg.mpr hh)]
+    exact (Real.sqrt_lt' hu).2 hηu
   have hhalf : D * η ≤ Real.sqrt η / 2 := by
     have huD : u * D = 1 / 2 := by dsimp [u]; field_simp
     nlinarith [mul_nonneg hD.le (sub_nonneg.mpr hsu.le),
@@ -40,7 +39,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_248910.main := by
   calc
     |a η N| ≤ D * η := habs
     _ = (4 * D * Real.sqrt η) * (Real.sqrt η / 4) := by
-      calc
-        D * η = D * (Real.sqrt η) ^ 2 := congrArg (D * ·) hsq.symm
-        _ = _ := by ring
+      linear_combination -D * hsq
     _ ≤ (4 * D * Real.sqrt η) * b η N := by gcongr
