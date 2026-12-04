@@ -9,15 +9,13 @@ theorem OMA.solution : type_of% @OMA.S_mo_184405.main := by
   · intro ε hε
     simp [contDiff_const, hε.ne']
   · intro M δ hδ
-    let K : ℝ := max 1 (max M (2 / δ))
-    have h1 : 1 ≤ K := le_max_left _ _
-    have hM : M ≤ K := (le_max_left _ _).trans (le_max_right _ _)
-    have hδK : 2 / δ ≤ K := (le_max_right _ _).trans (le_max_right _ _)
-    have hK : 0 < K + 1 := by linarith
-    have hKδ : 2 ≤ K * δ := (div_le_iff₀ hδ).mp hδK
-    refine ⟨(K + 1)⁻¹, inv_pos.mpr hK, ?_, ?_, ?_⟩
-    · rw [inv_eq_one_div, div_lt_iff₀ hK]
-      linarith
+    let K := |M| + δ⁻¹ + 1
+    have hK : 0 < K := by dsimp [K]; positivity
+    refine ⟨K⁻¹, inv_pos.mpr hK, ?_, ?_, ?_⟩
+    · apply (inv_lt_comm₀ hK hδ).2
+      dsimp [K]
+      linarith [abs_nonneg M]
     all_goals
       simp only [inv_inv, intervalIntegral.integral_const, sub_zero, one_smul]
-      nlinarith [sq_nonneg K]
+      dsimp [K]
+      nlinarith [sq_nonneg (|M| + δ⁻¹), le_abs_self M, abs_nonneg M, inv_pos.mpr hδ]
