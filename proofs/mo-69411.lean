@@ -15,8 +15,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_69411.main := by
       simp only [he]
       exact sub_lt_sub_right (pow_lt_pow_left₀ hxy (le_of_lt hx) (by decide : 8 ≠ 0)) _
     refine ⟨p, ?_, hmono, ?_, 1 + Complex.I, ?_, by norm_num, by norm_num⟩
-    · simpa only [Polynomial.eval_sub, Polynomial.eval_pow, Polynomial.eval_X,
-        Polynomial.eval_C, Pi.sub_def, p] using!
+    · simpa [Pi.sub_def, p] using!
         (((convexOn_pow (𝕜 := ℝ) 8).subset Set.Ioi_subset_Ici_self (convex_Ioi _)).sub
           (concaveOn_const (c := (16 : ℝ)) (convex_Ioi _)))
     · have hs := Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)
