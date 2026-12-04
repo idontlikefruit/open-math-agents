@@ -21,14 +21,10 @@ theorem OMA.solution : type_of% @OMA.S_mo_296521.main := by
     rintro ⟨d, rfl⟩
     exact hk (K.mul_mem_right d hx)
   · rintro ⟨J, haJ, hJ⟩ b c hbc
-    classical
-    by_cases hb : b ∣ a
-    · obtain ⟨r, hr⟩ := hb
-      exact ⟨r, Or.inl (hr.trans (mul_comm b r))⟩
-    by_cases hc : c ∣ a
-    · obtain ⟨r, hr⟩ := hc
-      exact ⟨r, Or.inr (hr.trans (mul_comm c r))⟩
+    suffices b ∣ a ∨ c ∣ a by
+      simpa [dvd_def, mul_comm, exists_or] using this
+    by_contra! neither
     have mem (x : R) (hx : ¬ x ∣ a) : x ∈ J :=
       hJ (Ideal.span {x}) (fun h => hx (Ideal.mem_span_singleton.mp h))
         (Ideal.subset_span (Set.mem_singleton x))
-    exact (haJ (hbc ▸ J.add_mem (mem b hb) (mem c hc))).elim
+    exact (haJ (hbc ▸ J.add_mem (mem b neither.1) (mem c neither.2))).elim
