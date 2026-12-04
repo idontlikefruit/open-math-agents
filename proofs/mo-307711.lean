@@ -24,6 +24,6 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_307711.main) := by
       (nc _ (0, 0) (4, 4) (3, 0) (by simp) (by simp) (by simp) (by norm_num))
       (nc _ (12, 0) (0, -12) (0, 6) (by simp) (by simp) (by simp) (by norm_num))
   all_goals
-    simp only [Finset.mem_insert, Finset.mem_singleton, forall_eq_or_imp, forall_eq, OnLine] at hp hq hu hn
+    simp [OnLine] at hp hq hu hn
     rcases hp with rfl | rfl | rfl | rfl <;> rcases hq with rfl | rfl | rfl | rfl <;>
       (try norm_num [OnLine] at hpq h1 h2 hu hn) <;> (try grind)
