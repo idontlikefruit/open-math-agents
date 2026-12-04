@@ -5,11 +5,8 @@ open Set
 theorem OMA.solution : type_of% @OMA.S_mo_290928.main := by
   intro x hx t₀ t ht α _ hα
   have hs : Continuous (dslope x t) := by
-    apply continuous_iff_continuousAt.mpr
-    intro τ
-    rcases eq_or_ne τ t with rfl | h
-    · exact continuousAt_dslope_same.mpr (hx _)
-    · exact (continuousAt_dslope_of_ne h).mpr (hx.continuous.continuousAt)
+    exact continuousOn_univ.mp ((continuousOn_dslope Filter.univ_mem).2
+      ⟨hx.continuous.continuousOn, hx t⟩)
   have hc : Continuous (fun τ : ℝ => dslope x t τ ^ 2 * (t - τ) ^ (1 - α)) :=
     (hs.pow 2).mul ((continuous_const.sub continuous_id).rpow_const fun _ =>
       Or.inr (sub_nonneg.mpr hα.le))
