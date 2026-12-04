@@ -23,5 +23,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a173644.main := by
   have := c N d hd
   have := c (N + 7) d (by omega)
   have := c (N + 14) d (by omega)
-  simp only [show N + 14 - 7 = N + 7 by omega, Nat.add_sub_cancel]
-  linarith
+  grind
