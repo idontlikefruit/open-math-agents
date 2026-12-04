@@ -57,7 +57,7 @@ noncomputable def e : (Fin 3 → ℝ) ≃ₗ[ℝ] su 2 where
     have e00 := congrFun (congrFun h1 0) 0
     have e01 := congrFun (congrFun h1 1) 0
     rw [trace_fin_two] at h2
-    simp only [conjTranspose_apply, Matrix.neg_apply, RCLike.star_def] at e00 e01
+    simp at e00 e01
     have r00 := congrArg Complex.re e00
     have r01 := congrArg Complex.re e01
     have i01 := congrArg Complex.im e01
@@ -75,8 +75,7 @@ theorem solution : type_of% @OMA.S_mo_335458.main := by
   · unfold adChar
     rw [← LinearMap.trace_conj' (Ad g) e.symm,
       LinearMap.trace_eq_matrix_trace ℝ (Pi.basisFun ℝ (Fin 3)), trace_fin_three]
-    simp only [LinearMap.toMatrix_apply, Pi.basisFun_repr, Pi.basisFun_apply,
-      LinearEquiv.conj_apply, LinearMap.comp_apply, LinearEquiv.coe_coe]
+    simp
     show ofSu (Ad g ⟨toSuM _, _⟩) 0 + ofSu (Ad g ⟨toSuM _, _⟩) 1 +
       ofSu (Ad g ⟨toSuM _, _⟩) 2 = 0
     simp [ofSu, Ad, g, toSuM, star_eq_conjTranspose, diagonal_conjTranspose, d, ω]
