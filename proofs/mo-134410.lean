@@ -28,5 +28,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_134410.main := by
   obtain ⟨S, hS, dS, vS⟩ := rot c d t hc hd (by linarith)
   refine ⟨joinBlocks R S, by simp [joinBlocks, fromBlocks_transpose, fromBlocks_multiply, hR, hS],
     by rintro (i | i); exacts [dR i, dS i], ?_⟩
-  simpa only [joinBlocks, sq, fromBlocks_transpose, fromBlocks_multiply, fromBlocks_add, fromBlocks_smul,
-    transpose_zero, mul_zero, zero_mul, add_zero, zero_add, smul_zero, charpoly_fromBlocks_zero₁₂] using mul_dvd_mul vR vS
+  simpa [joinBlocks, sq, fromBlocks_transpose, fromBlocks_multiply, fromBlocks_add, fromBlocks_smul] using mul_dvd_mul vR vS
