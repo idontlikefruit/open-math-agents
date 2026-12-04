@@ -1,20 +1,19 @@
 import OMAStatements.S_mo_296921
 
 
-open OMA.S_mo_296921
-
 theorem OMA.solution : type_of% @OMA.S_mo_296921.main := by
   classical
   let T : ℝ → ℝ := fun x => if Irrational x then 0 else x
   refine ⟨T, ⟨Real.sqrt 2, 1, ?_⟩, ?_⟩
-  · simp [T, irrational_sqrt_two, ne_of_lt (Real.sqrt_pos.2 (by norm_num : (0 : ℝ) < 2))]
+  · norm_num [T, irrational_sqrt_two]
+    exact ne_of_lt (by positivity)
   · intro N hN a u
+    have bound {v : ℝ} (lo : a*u < v) (hi : v < a*u + N) : ‖a*u-v‖ ≤ N := by
+      rw [Real.norm_eq_abs, abs_le]
+      constructor <;> linarith
+    have interval := lt_add_of_pos_right (a*u) hN
     by_cases h : Irrational u
-    · obtain ⟨v, hv, hv₁, hv₂⟩ := exists_irrational_btwn (lt_add_of_pos_right (a*u) hN)
-      refine ⟨v, max_le ?_ ?_⟩
-      · rw [Real.norm_eq_abs, abs_le]; constructor <;> linarith
-      · simpa [T, h, hv] using hN.le
-    · obtain ⟨q, hq₁, hq₂⟩ := exists_rat_btwn (lt_add_of_pos_right (a*u) hN)
-      have he : ‖a*u - (q : ℝ)‖ ≤ N := by
-        rw [Real.norm_eq_abs, abs_le]; constructor <;> linarith
-      exact ⟨q, max_le he (by simpa [T, h] using he)⟩
+    · obtain ⟨v, hv, lo, hi⟩ := exists_irrational_btwn interval
+      exact ⟨v, max_le (bound lo hi) (by simpa [T, h, hv] using hN.le)⟩
+    · obtain ⟨q, lo, hi⟩ := exists_rat_btwn interval
+      exact ⟨q, by simpa [T, h] using bound lo hi⟩
