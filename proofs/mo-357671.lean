@@ -4,7 +4,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_357671.main := by
   intro A _ _ q hq x y h
   refine ⟨fun f => ?_⟩
   have hf := congrArg f h
-  simp only [map_mul, AlgHom.commutes, Algebra.algebraMap_self, RingHom.id_apply] at hf
+  simp at hf
   have hx0 : f (x : A) ≠ 0 := by
     intro hx
     have h1 : f ((x : A) * (x⁻¹ : Aˣ)) = f 1 := congrArg f x.mul_inv
