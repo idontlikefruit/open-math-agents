@@ -13,7 +13,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_411871.main := by
    have hp : Partition P := by
      constructor
      · intro S hS
-       simp only [P, Finset.mem_insert, Finset.mem_singleton] at hS
+       simp [P] at hS
        rcases hS with rfl | rfl
        · exact Cell.lt L c
        · exact Cell.ge L c
@@ -21,13 +21,13 @@ theorem OMA.solution : type_of% @OMA.S_mo_411871.main := by
        by_cases hx : L x < c
        · refine ⟨A, ⟨by simp [P], hx⟩, ?_⟩
          rintro S ⟨hs, hm⟩
-         simp only [P, Finset.mem_insert, Finset.mem_singleton] at hs
+         simp [P] at hs
          rcases hs with rfl | rfl
          · rfl
          · exact False.elim ((not_le_of_gt hx) hm)
        · refine ⟨B, ⟨by simp [P], le_of_not_gt hx⟩, ?_⟩
          rintro S ⟨hs, hm⟩
-         simp only [P, Finset.mem_insert, Finset.mem_singleton] at hs
+         simp [P] at hs
          rcases hs with rfl | rfl
          · exact False.elim (hx hm)
          · rfl
