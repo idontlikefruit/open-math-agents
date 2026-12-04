@@ -15,7 +15,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_288924.main := by
     have hh := congrArg ENNReal.toReal hprob
     have hnR : (0 : ℝ) < n := by exact_mod_cast hn
     have hnmR : (n : ℝ) < m := by exact_mod_cast hnm
-    simp only [ENNReal.toReal_div, ENNReal.toReal_natCast, ENNReal.toReal_one] at hh
+    simp at hh
     have := (div_eq_one_iff_eq (ne_of_gt hnR)).mp hh
     linarith
   · intro α _ _ μ ν _ _ r hw hr hne hp
