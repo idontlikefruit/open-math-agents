@@ -8,12 +8,12 @@ theorem OMA.solution : type_of% @OMA.S_mo_253431.main := by
     intro s
     constructor
     · intro h v hv
-      simp only [remaining, Finset.mem_filter, Finset.mem_univ, true_and]
+      simp [remaining]
       exact h ⟨{v}, by simp⟩ (by simpa using hv)
     · intro h t ht ha
       obtain ⟨v, hv⟩ := t.property
       have hh := h (ht hv)
-      simp only [remaining, Finset.mem_filter, Finset.mem_univ, true_and] at hh
+      simp [remaining] at hh
       exact hh (A.down (by simpa using hv) ha)
   refine ⟨hn, ?_⟩
   intro h
