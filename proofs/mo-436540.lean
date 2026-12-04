@@ -18,4 +18,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_436540.main := by
     apply hx B g h
     intro i
     have hi := DFunLike.congr_fun hgh (MvPolynomial.X i)
-    simpa only [RingHom.comp_apply, MvPolynomial.eval₂Hom_X'] using hi
+    simpa using hi
