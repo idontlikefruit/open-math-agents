@@ -14,13 +14,13 @@ theorem OMA.solution : type_of% @OMA.S_mo_249870.main := by
       (Fintype.card E : ℝ) = _
 
   have hsize (t : Finset E) (ht : t ∈ trees) : t.card = Fintype.card V - 1 := by
-    simp only [trees, spanningTrees, Finset.mem_filter, Finset.mem_univ, true_and] at ht
+    simp [trees, spanningTrees] at ht
     obtain ⟨H, hH, hb⟩ := ht
     have h := (SimpleGraph.isTree_iff_connected_and_card.mp hH).2
     have hcard := Nat.card_congr hb.equiv
     rw [← hcard] at h
     change Nat.card t + 1 = Nat.card V at h
-    simp only [Nat.card_eq_fintype_card, Fintype.card_coe] at h
+    simp at h
     omega
 
   have hincl (e : E) : 1 - (∑ t ∈ trees, if e ∈ t then 0 else wt t) / total =
