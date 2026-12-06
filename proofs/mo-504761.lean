@@ -20,7 +20,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_504761.main := by
       exact (mul_left_inj' (leadingCoeff_ne_zero.mpr hn)).mp (by simpa using hlead.symm)
     have hr : Real.exp 1 = 1 := by
       have hh := congrArg Complex.re he
-      simpa only [Complex.exp_re, Complex.one_re, Complex.one_im, Real.cos_zero, mul_one] using hh
+      simpa [Complex.exp_re] using hh
     exact (ne_of_gt (Real.one_lt_exp_iff.mpr zero_lt_one)) hr
   · refine ⟨Complex.exp, Complex.differentiable_exp, by simp, ?_⟩
     intro m n z

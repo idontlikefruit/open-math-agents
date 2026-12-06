@@ -34,8 +34,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_225832.main) := by
     rw [convexHull_pair e1 (-e1)] at ht
     rcases ht with ⟨_, ⟨a, b, ha, hb, hab, rfl⟩, htz⟩
     have h0 := congrArg (fun v : EuclideanSpace ℝ (Fin 1) => v 0) htz
-    simp only [PiLp.smul_apply, PiLp.add_apply, PiLp.neg_apply, smul_eq_mul,
-      e1, PiLp.single_eq_same] at h0
+    simp [e1] at h0
     exact abs_le.mpr ⟨by nlinarith, by nlinarith⟩
   rw [heq] at hcomp
   exact not_differentiableAt_abs_zero hcomp

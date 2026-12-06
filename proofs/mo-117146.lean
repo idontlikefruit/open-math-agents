@@ -16,7 +16,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_117146.main := by
   rw [words]
   dsimp [P]
   rw [Finset.sum_pow_eq_sum_piAntidiag]
-  simp only [AddMonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply]
+  simp
   apply Finset.sum_congr rfl
   intro c _
   have hv : Polynomial.cyclotomic n ℚ ∣ histogram c ↔ (∑ j, c j • ζ^j.val) = 0 := by

@@ -13,7 +13,7 @@ lemma mem_iff (n x b c : ℕ) :
     ((x, b, c) ∈ (Finset.Icc 1 n ×ˢ Finset.Icc 1 n ×ˢ Finset.Icc 1 n).filter (fun t : ℕ × ℕ × ℕ =>
       t.1 ≤ t.2.1 ∧ t.2.1 ≤ t.2.2 ∧ t.1 + t.2.1 + t.2.2 = n ∧ t.2.2 < t.1 + t.2.1 ∧ t.2.1 ∣ n)) ↔
     (n % 3 = 0 ∧ b = n / 3 ∧ b / 2 < x ∧ x ≤ b ∧ c = 2 * b - x) := by
-  simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_Icc]
+  simp
   constructor
   · rintro ⟨⟨⟨hx1, hx2⟩, ⟨hb1, hb2⟩, ⟨hc1, hc2⟩⟩, h1, h2, h3, h4, h5⟩
     obtain ⟨q, hq⟩ := h5
@@ -36,13 +36,13 @@ lemma closed (n : ℕ) : a n = if n % 3 = 0 then (n / 3 + 1) / 2 else 0 := by
           ⟨fun x => (x, n / 3, 2 * (n / 3) - x), fun x y hxy => by simpa using congrArg Prod.fst hxy⟩ := by
       ext ⟨x, b, c⟩
       rw [mem_iff]
-      simp only [Finset.mem_map, Finset.mem_Ioc]
+      simp
       constructor
       · rintro ⟨-, rfl, h3, h4, rfl⟩
         exact ⟨x, ⟨h3, h4⟩, rfl⟩
       · rintro ⟨y, ⟨h3, h4⟩, heq⟩
         have e : (y, n / 3, 2 * (n / 3) - y) = (x, b, c) := heq
-        simp only [Prod.mk.injEq] at e
+        simp at e
         obtain ⟨rfl, rfl, rfl⟩ := e
         exact ⟨h, rfl, h3, h4, rfl⟩
     rw [e, Finset.card_map, Nat.card_Ioc]
@@ -68,7 +68,7 @@ lemma gf_eq : PowerSeries.mk (fun n => (a n : ℚ)) =
       F' - X ^ 3 * F' - X ^ 6 * F' + X ^ 9 * F' := by ring
   rw [e1]
   ext n
-  simp only [F', map_sub, map_add, PowerSeries.coeff_mk, PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_X_pow]
+  simp [F', PowerSeries.coeff_X_pow_mul']
   by_cases hn : n ≤ 9
   · interval_cases n <;> norm_num [closed]
   · obtain ⟨j, rfl⟩ : ∃ j, n = j + 10 := ⟨n - 10, by omega⟩
