@@ -8,7 +8,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_425716.main := by
   unfold relTot
   have h : (Finset.Icc 1 p).filter (fun m => Nat.Coprime (primorial p) m) = {1} := by
     ext m
-    simp only [Finset.mem_filter, Finset.mem_Icc, Finset.mem_singleton]
+    simp
     constructor
     · rintro ⟨⟨h1, hmp⟩, hc⟩
       by_contra hne

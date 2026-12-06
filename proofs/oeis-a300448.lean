@@ -35,7 +35,7 @@ private theorem blocked_sound {r : ℕ} (hr : blocked r = true) :
   have htwo : forbidden (r % 64) = false := by
     rw [hab]
     exact squares_mod_64 a b
-  simp only [blocked, htwo, Bool.false_or, List.any_eq_true, decide_eq_true_eq] at hr
+  simp [blocked, htwo] at hr
   obtain ⟨p, hp, hd, hn⟩ := hr
   obtain ⟨hprime, hfour⟩ := primes_valid p hp
   have hpos : r ≠ 0 := by
@@ -65,16 +65,16 @@ private theorem exponent_bound (k m : ℕ) (hm : 0 < m) (h : 4 ^ k * m ≤ targe
 theorem no_representation (m k x y : ℕ) (hm : m ∈ ({1, 5, 17} : Finset ℕ))
     (hle : 4 ^ k * m ≤ target) (heq : target = 4 ^ k * m + x ^ 2 + y ^ 2) : False := by
   have hm' : m ∈ [1, 5, 17] := by
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hm
-    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    simp at hm
+    simp
     exact hm
   have hpos : 0 < m := by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hm'
+    simp at hm'
     omega
   have hk := exponent_bound k m hpos hle
   have hrow := (List.all_eq_true.mp table) k (List.mem_range.mpr hk)
   have hcell := (List.all_eq_true.mp hrow) m hm'
-  simp only [Bool.or_eq_true, decide_eq_true_eq] at hcell
+  simp at hcell
   rcases hcell with hover | hblock
   · omega
   · exact blocked_sound hblock ⟨x, y, by omega⟩

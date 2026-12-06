@@ -11,7 +11,7 @@ noncomputable def P0 : Measure ℝ :=
   ((7 : ENNReal) / 16) • Measure.dirac (0 : ℝ) + ((9 : ENNReal) / 16) • Measure.dirac (4 / 3 : ℝ)
 
 lemma P0_univ : P0 Set.univ = 1 := by
-  simp only [P0, Measure.add_apply, Measure.smul_apply, measure_univ, smul_eq_mul, mul_one]
+  simp [P0]
   rw [ENNReal.div_add_div_same, show (7 : ENNReal) + 9 = 16 by norm_num]
   exact ENNReal.div_self (by norm_num) (by norm_num)
 
@@ -23,7 +23,7 @@ lemma P0_int : ∫ x, x ^ 2 ∂P0 = 1 := by
   unfold P0
   rw [integral_add_measure, integral_smul_measure, integral_smul_measure, integral_dirac,
     integral_dirac]
-  · simp only [ENNReal.toReal_div]
+  · simp
     norm_num
   · exact (integrable_dirac (by simp)).smul_measure
       (ENNReal.div_ne_top (by norm_num) (by norm_num))
@@ -39,7 +39,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_215734.main) := by
   have hae : ∀ᵐ x ∂P0, x ^ 2 ≤ ((2 : ℕ) : ℝ) := by
     rw [ae_iff]
     refine measure_mono_null (fun x hx => ?_) P0_compl
-    simp only [Set.mem_ofPred_eq] at hx
+    simp at hx
     rintro (rfl | rfl) <;> norm_num at hx
   obtain ⟨Ω, mΩ, μ, hμ, X, hXm, hXP, hsum⟩ := h 2 (by norm_num) P0 inferInstance P0_int hae
   have hm : MeasurableSet (({0, 4 / 3} : Set ℝ)ᶜ) := (Set.toFinite _).measurableSet.compl
