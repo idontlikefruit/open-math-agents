@@ -18,7 +18,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a054341.main := by
   have rc (t : ℕ) : ((t : ℚ) + 4) * coeff (t + 2) doubleCatalan = 4 * ((t : ℚ) + 1) * coeff t doubleCatalan := by
     obtain ⟨k, rfl | rfl⟩ : ∃ k, t = 2 * k ∨ t = 2 * k + 1 := ⟨t / 2, by omega⟩
     · rw [show 2 * k + 2 = 2 * (k + 1) by omega]
-      simp only [doubleCatalan, coeff_expand_mul, coeff_map, catalanSeries_coeff, Nat.cast_mul, Nat.cast_ofNat]
+      simp [doubleCatalan]
       linear_combination 2 * cr k
     · simp [doubleCatalan, coeff_expand, show ¬ 2 ∣ 2 * k + 1 by omega, show ¬ 2 ∣ 2 * k + 1 + 2 by omega]
   intro t

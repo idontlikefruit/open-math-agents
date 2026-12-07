@@ -8,20 +8,8 @@ theorem OMA.solution : type_of% @OMA.S_mse_5129856.main := by
       ((Finset.univ : Finset (Fin h → Bool)) ×ˢ ({(false,false),(true,true)} : Finset (Bool × Bool))) ∪
       (({fun _ => false} : Finset (Fin h → Bool)) ×ˢ ({(false,true),(true,false)} : Finset (Bool × Bool))) := by
     ext ⟨f, x, y⟩
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union, Finset.mem_product,
-      Finset.mem_insert, Finset.mem_singleton, Prod.mk.injEq]
-    unfold OMA.S_mse_5129856.collides OMA.S_mse_5129856.bit
-    constructor
-    · intro hc
-      cases x <;> cases y <;> simp at hc ⊢
-      · funext i
-        exact hc i
-      · funext i
-        exact hc i
-    · rintro (hxy | ⟨hf, hxy⟩)
-      · rcases hxy with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp
-      · subst hf
-        simp
+    cases x <;> cases y <;>
+      simp [OMA.S_mse_5129856.collides, OMA.S_mse_5129856.bit, funext_iff]
   rw [key, Finset.card_union_of_disjoint]
   · simp [Finset.card_product]
   · rw [Finset.disjoint_product]

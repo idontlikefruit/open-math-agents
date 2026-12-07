@@ -4,7 +4,7 @@ import Mathlib
 theorem OMA.solution : type_of% @OMA.S_mo_426396.main := by
   intro n hn
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  simp only [Nat.add_sub_cancel]
+  simp
   have e : {π : Nat.Partition (m + 1) // 1 ∈ π.parts} ≃ Nat.Partition m :=
     { toFun := fun π => ⟨π.1.parts.erase 1, fun hi => π.1.parts_pos (Multiset.mem_of_mem_erase hi), by
         have h := Multiset.sum_erase π.2
@@ -15,7 +15,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_426396.main := by
           · omega
           · exact σ.parts_pos h, by
           have h := σ.parts_sum
-          simp only [Multiset.sum_cons]
+          simp
           omega⟩, by simp⟩
       left_inv := fun π => by
         apply Subtype.ext
@@ -24,5 +24,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_426396.main := by
       right_inv := fun σ => by
         apply Nat.Partition.ext
         exact Multiset.erase_cons_head 1 σ.parts }
-  rw [← Fintype.card_congr e, add_comm, ← Fintype.card_sum]
-  exact Fintype.card_congr (Equiv.sumCompl (fun π : Nat.Partition (m + 1) => 1 ∈ π.parts))
+  rw [← Fintype.card_congr e]
+  have := Fintype.card_subtype_le (fun π : Nat.Partition (m + 1) => 1 ∈ π.parts)
+  omega

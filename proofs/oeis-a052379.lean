@@ -10,7 +10,7 @@ def H (m : ℕ) : Finset ℕ := (range (10 ^ m)).filter good
 
 lemma H_succ (m : ℕ) : H (m + 1) = insert 0 ((H m ×ˢ Icc 2 9).image (fun p => p.2 + 10 * p.1)) := by
   ext k
-  simp only [H, mem_insert, mem_filter, mem_range, mem_image, mem_product, mem_Icc, Prod.exists]
+  simp [H]
   constructor
   · rintro ⟨hk, hg⟩
     rcases Nat.eq_zero_or_pos k with rfl | hpos

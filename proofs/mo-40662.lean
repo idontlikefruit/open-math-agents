@@ -15,10 +15,10 @@ theorem OMA.solution : type_of% @OMA.S_mo_40662.main := by
       linear_combination CharTwo.add_self_eq_zero (∑ j ∈ s, f i j)
   obtain ⟨h1, h2, -⟩ := SymplecticGroup.fromBlocks_mem_iff.1 (fromBlocks_transpose A B C D ▸ SymplecticGroup.transpose_mem h)
   obtain ⟨-, -, h3⟩ := SymplecticGroup.fromBlocks_mem_iff.1 h
-  simp only [transpose_transpose] at h1 h2
+  simp at h1 h2
   have e : Dᵀ * A = 1 + Bᵀ * C := by
     have := congrArg transpose h3
-    simp only [transpose_sub, transpose_mul, transpose_transpose, transpose_one] at this
+    simp at this
     rw [← this]
     abel
   have s1 i j : (A * Bᵀ) i j = (A * Bᵀ) j i := by

@@ -6,7 +6,7 @@ theorem filter108599 {N : ℕ} (S : Finset (Fin N → Bool)) (i : Fin N) :
     (S.powersetCard 2).filter (fun P => ∀ s ∈ P, s i = true) =
       (S.filter fun s => s i = true).powersetCard 2 := by
   ext P
-  simp only [Finset.mem_filter, Finset.mem_powersetCard]
+  simp
   constructor
   · rintro ⟨⟨hPS, hc⟩, hP⟩
     exact ⟨fun s hs => Finset.mem_filter.2 ⟨hPS hs, hP s hs⟩, hc⟩
