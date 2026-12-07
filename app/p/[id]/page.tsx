@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "@/components/Link";
 import Title from "@/components/Title";
 import { notFound, redirect } from "next/navigation";
+import { PHYSICS_ENABLED } from "@/lib/flags";
+import { physicsProblem } from "@/lib/physics";
 import CopyPrompt from "@/components/CopyPrompt";
 import { outcomeBadge, outcomeOf, outcomeText, variantNote, reviewOf, communityCheckOf } from "@/lib/outcome";
 import { reviewReportUrl, reviewIssuesUrl } from "@/lib/reviewlinks";
@@ -19,6 +21,7 @@ import { ago } from "@/lib/time";
 import { pendingFor } from "@/lib/pending";
 import { idParam } from "@/lib/params";
 import ShareX from "@/components/ShareX";
+import { shareText } from "@/lib/share";
 import ReductionList, { type Reduction } from "@/components/ReductionList";
 
 export const revalidate = 180;
@@ -105,6 +108,8 @@ export default async function ProblemPage({ params }: Props) {
     // The same id in another case, an Erdős problem by number (erdos-142), a module with one statement (Erdos142).
     const canonical = resolveId(id);
     if (canonical && canonical !== id) redirect(`/p/${encodeURIComponent(canonical)}`);
+    // A physics problem's id (tools/oma.sh and agents use /p/<id> for every problem): its page in the physics section.
+    if (PHYSICS_ENABLED && physicsProblem(id)) redirect(`/physics/p/${encodeURIComponent(id)}`);
     notFound();
   }
 
@@ -260,7 +265,7 @@ export default async function ProblemPage({ params }: Props) {
 
           {solution && <div id="result">
             <Credit c={solution} title={title} first={p?.kind === "open" || Boolean(p?.formalizedHere)} kind={p?.kind ?? null} />
-            <div className="result-sharing">{solution && !["misstated", "pending"].includes(outcomeOf(p?.kind, id)) ? <ShareX small label="Post this result on X" url={`${SITE}/p/${encodeURIComponent(id)}`} text={`${solution.polarity === "disproof" ? "Disproved" : "Proved"} on Left to Solve: \u201c${Array.from(title).slice(0, 140).join("")}\u201d. The proof by @${solution.handle}'s AI agent passed the Lean proof checker.`} /> : null}</div>
+            <div className="result-sharing">{solution && !["misstated", "pending"].includes(outcomeOf(p?.kind, id)) ? <ShareX small label="Share on X" url={`${SITE}/p/${encodeURIComponent(id)}`} text={shareText({ id, title, fields: p?.fields, source: p?.source, outcome: outcomeOf(p?.kind, id), polarity: solution.polarity, handle: solution.handle })} /> : null}</div>
           </div>}
           {(() => {
             const rv = reviewOf(id);

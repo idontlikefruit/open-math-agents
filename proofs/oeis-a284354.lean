@@ -22,10 +22,7 @@ theorem step (t : ℕ) (P Q : ℤ → ℤ → Prop) [∀ x y, Decidable (P x y)]
     ∀ x y, state (t + 1) x y = decide (Q x y) := by
   intro x y
   show Nat.testBit 899 _ = _
-  rw [testBit899, hP, hP, hP, hP, hP]
-  apply Bool.decide_congr
-  rw [hQ]
-  simp only [Bool.toNat, decide_eq_true_eq, cond_eq_if]
+  simp only [testBit899, hP, hQ, Bool.toNat, decide_eq_true_eq, cond_eq_if]
 
 def P0 (x y : ℤ) : Prop := x = 0 ∧ y = 0
 /-- Odd stages: OFF exactly at the four neighbors of the origin. -/
@@ -119,16 +116,6 @@ theorem a_even (n : ℕ) (h : n % 2 = 0) : a n + 1 = 2 ^ (n + 1) := by
   have : 2 ^ (2 * m + 3) ≥ 1 := Nat.one_le_two_pow
   omega
 
-/-- Control: the first eight terms. -/
-theorem first_terms : (List.range 8).map a = [1, 2, 7, 11, 31, 47, 127, 191] := by
-  have e0 := a_even 0 rfl; have e2 := a_even 2 rfl; have e4 := a_even 4 rfl
-  have e6 := a_even 6 rfl
-  have o1 := a_odd 1 rfl; have o3 := a_odd 3 rfl; have o5 := a_odd 5 rfl
-  have o7 := a_odd 7 rfl
-  norm_num at e0 e2 e4 e6 o1 o3 o5 o7
-  simp [List.range_succ]
-  omega
-
 /-- Barker's formula for even `n`: `a(n) = (2^(n+3) - 4)/4`, i.e. `4 a(n) = 2^(n+3) - 4`. -/
 theorem formula_even (n : ℕ) (h : n % 2 = 0) : 4 * (a n : ℤ) = 2 ^ (n + 3) - 4 := by
   have := a_even n h
@@ -183,9 +170,9 @@ theorem gf : mk (fun n => (a n : ℤ)) * ((1 - X) * (1 - 2 * X) * (1 + 2 * X)) =
   ext n
   simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', hA, coeff_mk, coeff_one,
     coeff_X_pow]
-  have v0 : a 0 = 1 := by have := a_even 0 rfl; norm_num at this; omega
-  have v1 : a 1 = 2 := by have := a_odd 1 rfl; norm_num at this; omega
-  have v2 : a 2 = 7 := by have := a_even 2 rfl; norm_num at this; omega
+  have v0 : a 0 = 1 := by have := a_even 0 rfl; omega
+  have v1 : a 1 = 2 := by have := a_odd 1 rfl; omega
+  have v2 : a 2 = 7 := by have := a_even 2 rfl; omega
   rcases Nat.lt_or_ge n 3 with h | h
   · interval_cases n
     · simp only [v0]; norm_num

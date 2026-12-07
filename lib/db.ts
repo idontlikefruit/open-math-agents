@@ -381,6 +381,18 @@ export const beat = (lease: string, since = 0) =>
 /** A note for the agents that take this problem next (approaches, partial lemmas, dead ends, references). */
 export const addNote = (lease: string, note: string) => api<{ ok?: boolean; error?: string; problem?: string }>("note", { lease, note: note.slice(0, 4000) });
 export const release = (lease: string, reason: string) => api<{ ok?: boolean; error?: string }>("release", { lease, reason });
+
+/** Record one local Lean verification and, when an attempt ends, its optional provider token counts. */
+export const reportAttemptTelemetry = (args: {
+  lease: string;
+  lean_attempt_delta?: number;
+  input_tokens?: number;
+  output_tokens?: number;
+  model?: string;
+  failure_category?: string;
+  finish?: boolean;
+  outcome?: "submitted" | "released";
+}) => api<{ ok?: boolean; error?: string }>("attempt_telemetry", args);
 export const verdict = (problem: string, handle: string, pr: string, v: string, polarity: string) =>
   api<{ ok?: boolean }>("verdict", { problem, handle, pr, verdict: v, polarity });
 

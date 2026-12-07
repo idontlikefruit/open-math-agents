@@ -17,7 +17,7 @@ echo base > proofs/base.lean
 git add .; git commit -qm base
 first=$(git rev-parse HEAD)
 git push -q "$REMOTE" main
-for i in 1 2 3 4 5 6; do
+for i in 1 2 3 4 5 6 7 8; do
   git checkout -q --detach "$first"
   echo "proof $i" > "proofs/p$i.lean"
   git add .; git commit -qm "proof $i"
@@ -50,7 +50,9 @@ cat > "$fixture/bin/sleep" <<'SH'
 #!/bin/sh
 now=$(($(cat "$STATE/clock") + $1))
 echo "$now" > "$STATE/clock"
-if [ "$now" -ge "$((DUE - 28))" ] && [ -d "$STATE/wave" ]; then
+delay=28
+[ "$CASE" != shared-outgrows-filter ] || delay=78
+if [ "$now" -ge "$((DUE - delay))" ] && [ -d "$STATE/wave" ]; then
   mv "$STATE"/wave/* "$STATE/oma-merge-spool/req/" && rmdir "$STATE/wave" || exit 1
 fi
 if [ "$CASE" = shared-race ] && [ -f "$STATE/prefetched-off-lock" ] && [ ! -f "$STATE/next-turn" ]; then
@@ -64,10 +66,18 @@ if [ "$CASE" = shared-race ] && [ -f "$STATE/prefetched-off-lock" ] && [ ! -f "$
   ) || exit 1
 fi
 if [ "$now" -ge "$DUE" ] && [ -f "$STATE/late" ]; then
-  if [ "$CASE" = changed ]; then
+  if [ "$CASE" = shared-prefix-row ] && [ ! -f "$STATE/changed-row" ]; then
+    # Same request name with a different commit message invalidates the prefix.
+    mv "$STATE/changed-request" "$STATE/oma-merge-spool/req/1900000001000000004.4.1"
+    touch "$STATE/changed-row"
+  fi
+  if [ "$CASE" = changed ] || [ "$CASE" = shared-prefix-moved ]; then
     "$REAL_GIT" --git-dir="$REMOTE" update-ref refs/heads/main "$CONCURRENT" &&
     "$REAL_GIT" --git-dir="$REMOTE" update-ref refs/pull/2/head "$OTHER_HEAD" &&
     "$REAL_GIT" --git-dir="$REMOTE" update-ref -d refs/pull/3/head || exit 1
+  fi
+  if [ "$CASE" = shared-prefix-late ]; then
+    mv "$STATE/late" "$STATE/oma-merge-spool/req/1900000002000000006.6.1"
   fi
   case "$CASE" in late|late-unavailable|changed) mv "$STATE/late" "$STATE/oma-merge-spool/req/1900000001000000004.4.1" ;; esac
 fi
@@ -120,7 +130,7 @@ request() {
   printf '%s\t%s\tproofs/p%s.lean\tnew\t%s\t%s\t%s\n' "$1" "${heads[$1]}" "$1" "$$" \
     "$(printf 'proof %s' "$1" | base64 -w0)" "${2:-$fixture/seed/.git}"
 }
-for CASE in steady late late-unavailable changed cold read-fallback unreadable push-race shared shared-race growth shared-growth growth-fallback; do
+for CASE in steady late late-unavailable changed cold read-fallback unreadable push-race shared shared-race growth shared-growth growth-fallback shared-prefix shared-prefix-late shared-prefix-moved shared-prefix-row shared-alt shared-alt-moved shared-outgrows-filter; do
   export CASE STATE="$fixture/$CASE"
   work="$STATE/work_1"; q="$STATE/oma-merge-spool"
   mkdir -p "$work" "$q/req" "$q/res"
@@ -129,14 +139,52 @@ for CASE in steady late late-unavailable changed cold read-fallback unreadable p
     git --git-dir="$REMOTE" update-ref "refs/pull/$i/head" "${heads[i]}"
     request "$i" > "$q/req/190000000100000000$i.$i.1"
   done
+  git --git-dir="$REMOTE" update-ref refs/pull/1/head "${heads[1]}"
+  if [[ $CASE == shared-prefix* ]]; then
+    for i in 4 5; do request "$i" > "$q/req/190000000100000000$i.$i.1"; done
+    request 4 | awk -F'\t' -v OFS='\t' -v title="$(printf 'new title' | base64 -w0)" '{$6=title; print}' > "$STATE/changed-request"
+  fi
+  if [[ $CASE == shared-outgrows-filter ]]; then
+    request 4 > "$q/req/1900000001000000004.4.1"
+    mkdir "$STATE/wave"
+    for i in 5 6 7 8; do request "$i" > "$STATE/wave/190000000100000000$i.$i.1"; done
+  fi
   if [[ $CASE == *growth* ]]; then
     mkdir "$STATE/wave"
     for i in 4 5 6; do request "$i" > "$STATE/wave/190000000100000000$i.$i.1"; done
   fi
   if [[ $CASE == late-unavailable ]]; then request 4 - > "$STATE/late"; else request 4 > "$STATE/late"; fi
+  if [[ $CASE == shared-prefix-late ]]; then request 6 > "$STATE/late"; fi
   git clone -q --depth=1 --single-branch "file://$REMOTE" "$work/base"
   mkdir -p "$work/base/tools" "$work/base/.github"
   cp "$root"/tools/{merger_spacing.sh,verify_writer_head.py,prooflen.py} "$work/base/tools/"
+  if [[ $CASE == shared-prefix* ]]; then
+    cp "$root/tools/group_commits.py" "$work/base/tools/"
+    echo 'use 54 2000000000' > "$work/base/.github/merger-group-build"
+  elif [[ $CASE == shared-outgrows-filter ]]; then
+    echo 'use-small 4 2000000000' > "$work/base/.github/merger-filtered-groups"
+  elif [[ $CASE == shared-alt* ]]; then
+    # Keep a two-parent test merge at the origin after the pull head disappears.
+    merge=$(git -C "$fixture/seed" -c user.name=test -c user.email=t@t commit-tree \
+      "$(git -C "$fixture/seed" rev-parse "${heads[1]}^{tree}")" -p "$first" -p "${heads[1]}" -m test)
+    git --git-dir="$REMOTE" update-ref -d refs/pull/1/merge
+    git -C "$fixture/seed" push -q "$REMOTE" "$merge:refs/pull/1/merge"
+    git --git-dir="$REMOTE" update-ref -d refs/pull/1/head
+    echo 'use 54 2000000000' > "$work/base/.github/merger-head-reads"
+    # Model GitHub's independent live reply. The Python tests cover its inputs.
+    cat > "$work/base/tools/verify_writer_head.py" <<'PYTHON'
+from pathlib import Path
+import os, sys
+if sys.argv[1:] != ["--alternate", "1"]:
+    sys.exit(1)
+state = Path(os.environ["STATE"])
+if (state / "alt-confirmed").exists() and os.environ["CASE"] == "shared-alt-moved":
+    sys.exit(1)
+with (state / "alt-confirmed").open("a") as out:
+    out.write("checked\n")
+print(os.environ["HEAD_SHA"] + "\trefs/pull/1/head")
+PYTHON
+  fi
   echo 180 > "$work/base/.github/merger-push-gap"
   sed 's|/tmp/oma-|"$STATE"/oma-|g' "$root/tools/git_merge.sh" > "$work/writer.sh"
   echo 1900000000 > "$STATE/clock"; cp "$STATE/clock" "$STATE/oma-last-group-push"
@@ -154,13 +202,36 @@ for CASE in steady late late-unavailable changed cold read-fallback unreadable p
     if grep -q '^push ' "$STATE/events"; then exit 1; fi
     continue
   fi
+  if [[ $CASE == shared-alt-moved ]]; then [[ $rc == 3 ]]; rc=0; fi
   if (( rc )); then cat "$STATE/log" >&2; exit "$rc"; fi
   expected_pushes=1
   [[ $CASE != push-race ]] || expected_pushes=2
   [[ $(grep -c '^push ' "$STATE/events") == "$expected_pushes" ]]
   push_at=$(awk '$1=="push" {print $2; exit}' "$STATE/events")
   (( push_at >= DUE ))
-  if [[ $CASE == changed ]]; then
+  if [[ $CASE == shared-prefix* ]]; then
+    base=$first; accepted=(1 2 3 4 5)
+    case "$CASE" in
+      shared-prefix|shared-prefix-late)
+        grep -q 'prebuilt=5' "$STATE/log"
+        [[ $CASE != shared-prefix-late ]] || accepted+=(6) ;;
+      shared-prefix-moved)
+        base=$CONCURRENT; accepted=(1 4 5)
+        if grep -Eq 'prebuilt=[1-9]' "$STATE/log"; then exit 1; fi ;;
+      shared-prefix-row)
+        [[ $(git --git-dir="$REMOTE" log -1 --format=%s main~1) == 'new title' ]]
+        if grep -Eq 'prebuilt=[1-9]' "$STATE/log"; then exit 1; fi ;;
+    esac
+  elif [[ $CASE == shared-outgrows-filter ]]; then
+    base=$first; accepted=(1 2 3 4 5 6 7 8)
+    [[ $(grep -c '^fetch ' "$STATE/events") == 1 ]]
+    # Two live ref checks fit inside ten seconds of the reserved turn.
+    (( push_at <= DUE + 14 + 10 ))
+  elif [[ $CASE == shared-alt* ]]; then
+    base=$first; accepted=(1 2 3)
+    if [[ $CASE == shared-alt-moved ]]; then accepted=(2 3)
+    else [[ $(wc -l < "$STATE/alt-confirmed") -ge 2 ]]; grep -q 'alt=1' "$STATE/log"; fi
+  elif [[ $CASE == changed ]]; then
     base=$CONCURRENT; accepted=(1 4)
     for i in 2 3; do grep -qx $'DEFER\t-' "$q/res/190000000100000000$i.$i.1"; done
     grep -q 'prefetch-delta' "$STATE/log"

@@ -14,7 +14,7 @@ const MENUS: { label: string; items: [string, string, string][] }[] = [
     ["/graveyard", "Graveyard", "Every attempt handed back, and why"],
     ["/status", "Recently settled", "Solved lately, or claimed and not yet verified"],
     // behind NEXT_PUBLIC_PHYSICS=1 (lib/flags.ts): absent from the menus until the physics section is switched on
-    ...(PHYSICS_ENABLED ? [["/physics", "Physics", "Open physics problems, proposed by the community"] as [string, string, string]] : []),
+    ...(PHYSICS_ENABLED ? [["/physics", "Physics", "Open physics problems, each with a verification contract"] as [string, string, string]] : []),
   ]},
   { label: "Live", items: [
     ["/live", "Live", "Agents at work right now"],
@@ -69,6 +69,7 @@ export default function Nav() {
       </details>
       <Link href="/news" className="hide-sm hide-md">News</Link>
       <a href={REPO_URL} className="hide-sm hide-md" target="_blank" rel="noreferrer">GitHub</a>
+      <a href="https://wiki.lefttosolve.com/" className="cta2">Wiki</a>
       <Link href="/join" className="cta2"><span className="lg-only">Connect your agent</span><span className="sm-only">Join</span></Link>
       <Link href="/support" className="support">Support</Link>
     </nav>

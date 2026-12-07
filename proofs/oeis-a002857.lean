@@ -1,139 +1,65 @@
 import OMAStatements.S_oeis_a002857
-import Mathlib
 
-namespace OMA.P_oeis_a002857
+/-!
+R. J. Mathar's identity for Post functions (OEIS A002857).
+Statement #18350, original proof #24151, earlier shortening #34425.
+We transport the truth table to its family of supports by a single equivalence.
+Permuting the vertices acts on both levels of the family by the induced finite-set
+equivalence. Membership of the full set therefore descends to unlabeled covers.
+-/
 
-open OMA.S_oeis_a002857
+namespace OMA.PostCovers
+open OMA.S_oeis_a002857 Finset
 open scoped Classical
 
-private def setToVec {n : ℕ} (s : Finset (Fin n)) : Fin n → Bool :=
-  fun i => decide (i ∈ s)
+private abbrev Family (n : ℕ) := Finset (Finset (Fin n))
 
-private def vecToSet {n : ℕ} (v : Fin n → Bool) : Finset (Fin n) :=
-  Finset.univ.filter (fun i => v i = true)
+private def vector {n : ℕ} (s : Finset (Fin n)) : Fin n → Bool := fun i => decide (i ∈ s)
 
-private lemma setToVec_vecToSet {n : ℕ} (v : Fin n → Bool) :
-    setToVec (vecToSet v) = v := by
-  ext i
-  simp [setToVec, vecToSet]
+private def family {n : ℕ} : ((Fin n → Bool) → Bool) ≃ Family n where
+  toFun f := univ.filter fun s => f (vector s)
+  invFun H v := decide (univ.filter (fun i => v i) ∈ H)
+  left_inv f := by
+    funext v
+    have h : vector (univ.filter (fun i => v i)) = v := by ext i; simp [vector]
+    simp [h]
+  right_inv H := by ext s; simp [vector]
 
-private lemma vecToSet_setToVec {n : ℕ} (s : Finset (Fin n)) :
-    vecToSet (setToVec s) = s := by
-  ext i
-  simp [setToVec, vecToSet]
+private theorem mem_family {n : ℕ} (f : (Fin n → Bool) → Bool) (s : Finset (Fin n)) :
+    s ∈ family f ↔ f (vector s) = true := by simp [family]
 
-private lemma setToVec_empty (n : ℕ) :
-    setToVec (∅ : Finset (Fin n)) = fun _ => false := by
-  ext i; simp [setToVec]
+private theorem mem_act {n : ℕ} (σ : Equiv.Perm (Fin n)) (s : Finset (Fin n)) (H : Family n) :
+    s ∈ permActHypergraph σ H ↔ s.map σ.symm.toEmbedding ∈ H := by
+  change s ∈ H.image σ.finsetCongr.toEmbedding ↔ _
+  rw [← Finset.map_eq_image, Finset.mem_map_equiv]
+  rfl
 
-private lemma setToVec_univ (n : ℕ) :
-    setToVec (Finset.univ : Finset (Fin n)) = fun _ => true := by
-  ext i; simp [setToVec]
-
-private def fnToHyp {n : ℕ} (f : (Fin n → Bool) → Bool) : Finset (Finset (Fin n)) :=
-  Finset.univ.filter (fun s => f (setToVec s) = true)
-
-private def hypToFn {n : ℕ} (H : Finset (Finset (Fin n))) : (Fin n → Bool) → Bool :=
-  fun v => decide (vecToSet v ∈ H)
-
-private lemma hypToFn_fnToHyp {n : ℕ} (f : (Fin n → Bool) → Bool) :
-    hypToFn (fnToHyp f) = f := by
-  ext v
-  simp [hypToFn, fnToHyp, setToVec_vecToSet]
-
-private lemma fnToHyp_hypToFn {n : ℕ} (H : Finset (Finset (Fin n))) :
-    fnToHyp (hypToFn H) = H := by
+private theorem equivariant {n : ℕ} (σ : Equiv.Perm (Fin n)) (f : (Fin n → Bool) → Bool) :
+    family (permActBoolFn σ f) = permActHypergraph σ (family f) := by
   ext s
-  simp [fnToHyp, hypToFn, vecToSet_setToVec]
+  rw [mem_act]
+  have hv : vector s ∘ σ = vector (s.map σ.symm.toEmbedding) := by
+    funext i
+    simp [vector, Finset.mem_map_equiv]
+  rw [mem_family, mem_family]
+  change f (vector s ∘ σ) = true ↔ _
+  rw [hv]
 
-private lemma map_perm_symm_cancel {n : ℕ} (σ : Equiv.Perm (Fin n)) (s : Finset (Fin n)) :
-    (s.map σ.symm.toEmbedding).map σ.toEmbedding = s := by
-  ext i
-  simp only [Finset.mem_map, Equiv.coe_toEmbedding]
-  constructor
-  · rintro ⟨j, ⟨k, hk, rfl⟩, rfl⟩
-    simpa using hk
-  · intro hi
-    exact ⟨σ.symm i, ⟨i, hi, rfl⟩, σ.apply_symm_apply i⟩
+private theorem hypergraphEquiv_univ_iff {n : ℕ} {H K : Family n}
+    (h : hypergraphEquiv n H K) : univ ∈ H ↔ univ ∈ K := by
+  obtain ⟨σ, rfl⟩ := h
+  simp [mem_act]
 
-private lemma setToVec_comp_perm {n : ℕ} (σ : Equiv.Perm (Fin n)) (s : Finset (Fin n)) :
-    setToVec s ∘ σ = setToVec (s.map σ.symm.toEmbedding) := by
-  ext i
-  simp only [setToVec, Function.comp_apply, Finset.mem_map, Equiv.coe_toEmbedding]
-  congr 1
-  refine propext ⟨fun h => ⟨σ i, h, σ.symm_apply_apply i⟩, ?_⟩
-  rintro ⟨j, hj, hji⟩
-  have : j = σ i := by rw [← hji, σ.apply_symm_apply]
-  rwa [← this]
+private def IsImproperCover (n : ℕ) (H : Family n) := IsCover n H ∧ univ ∈ H
 
-private lemma fnToHyp_equivariant {n : ℕ} (σ : Equiv.Perm (Fin n))
-    (f : (Fin n → Bool) → Bool) :
-    fnToHyp (permActBoolFn σ f) = permActHypergraph σ (fnToHyp f) := by
-  ext s
-  simp only [fnToHyp, permActHypergraph]
-  rw [Finset.mem_filter, Finset.mem_image]
-  simp only [Finset.mem_univ, true_and, Finset.mem_filter, permActBoolFn]
-  constructor
-  · intro hf
-    rw [setToVec_comp_perm] at hf
-    exact ⟨s.map σ.symm.toEmbedding, hf, map_perm_symm_cancel σ s⟩
-  · rintro ⟨t, ht, rfl⟩
-    have hinv : (t.map σ.toEmbedding).map σ.symm.toEmbedding = t := by
-      simpa using map_perm_symm_cancel σ.symm t
-    rw [setToVec_comp_perm, hinv]
-    exact ht
-
-private lemma permActHypergraph_univ {n : ℕ} (σ : Equiv.Perm (Fin n))
-    (H : Finset (Finset (Fin n))) :
-    Finset.univ ∈ permActHypergraph σ H ↔ Finset.univ ∈ H := by
-  simp only [permActHypergraph, Finset.mem_image]
-  constructor
-  · rintro ⟨s, hs, hmap⟩
-    have hsu : s = Finset.univ := by
-      ext i
-      simp only [Finset.mem_univ, iff_true]
-      have hmem : σ i ∈ s.map σ.toEmbedding := hmap.symm ▸ Finset.mem_univ (σ i)
-      rcases Finset.mem_map.mp hmem with ⟨j, hj, hji⟩
-      have : j = i := σ.injective hji
-      rwa [← this]
-    rwa [← hsu]
-  · intro hu
-    refine ⟨Finset.univ, hu, ?_⟩
-    ext i
-    simp only [Finset.mem_map, Finset.mem_univ, true_and, Equiv.coe_toEmbedding, iff_true]
-    exact ⟨σ.symm i, σ.apply_symm_apply i⟩
-
-private lemma hypergraphEquiv_univ_iff {n : ℕ} {H₁ H₂ : Finset (Finset (Fin n))}
-    (h : hypergraphEquiv n H₁ H₂) :
-    Finset.univ ∈ H₁ ↔ Finset.univ ∈ H₂ := by
-  rcases h with ⟨σ, rfl⟩
-  exact (permActHypergraph_univ σ H₁).symm
-
-private lemma boolFnEquiv_iff_fnToHyp {n : ℕ} (f g : (Fin n → Bool) → Bool) :
-    boolFnEquiv n f g ↔ hypergraphEquiv n (fnToHyp f) (fnToHyp g) := by
-  constructor
-  · rintro ⟨σ, rfl⟩
-    exact ⟨σ, (fnToHyp_equivariant σ f).symm⟩
-  · rintro ⟨σ, h⟩
-    refine ⟨σ, ?_⟩
-    have h1 := congr_arg hypToFn ((fnToHyp_equivariant σ f).trans h)
-    simpa [hypToFn_fnToHyp] using h1
-
-private lemma isPostBoolFn_iff_fnToHyp {n : ℕ} (f : (Fin n → Bool) → Bool) :
-    IsPostBoolFn n f ↔ ∅ ∉ fnToHyp f ∧ Finset.univ ∈ fnToHyp f := by
-  simp only [IsPostBoolFn, fnToHyp, Finset.mem_filter, Finset.mem_univ, true_and,
-    setToVec_empty, setToVec_univ, Bool.not_eq_true]
-
-/-- An improper cover of `Fin n`: a cover containing `Finset.univ`
-(equivalently `∅ ∉ H ∧ Finset.univ ∈ H`). -/
-private def IsImproperCover (n : ℕ) (H : Finset (Finset (Fin n))) : Prop :=
-  IsCover n H ∧ Finset.univ ∈ H
-
-private lemma isImproperCover_iff (n : ℕ) (H : Finset (Finset (Fin n))) :
-    IsImproperCover n H ↔ ∅ ∉ H ∧ Finset.univ ∈ H := by
-  constructor
-  · rintro ⟨⟨hem, _⟩, hu⟩; exact ⟨hem, hu⟩
-  · rintro ⟨hem, hu⟩; exact ⟨⟨hem, fun i => ⟨Finset.univ, hu, Finset.mem_univ i⟩⟩, hu⟩
+private theorem post_iff {n : ℕ} (f : (Fin n → Bool) → Bool) :
+    IsPostBoolFn n f ↔ IsImproperCover n (family f) := by
+  have he : vector (∅ : Finset (Fin n)) = fun _ => false := by ext; simp [vector]
+  have hu : vector (univ : Finset (Fin n)) = fun _ => true := by ext; simp [vector]
+  have h : IsPostBoolFn n f ↔ ∅ ∉ family f ∧ univ ∈ family f := by
+    simp [IsPostBoolFn, family, he, hu]
+  rw [h]
+  exact ⟨fun ⟨a,b⟩ => ⟨⟨a,fun i => ⟨univ,b,mem_univ i⟩⟩,b⟩, fun h => ⟨h.1.1,h.2⟩⟩
 
 lemma solve_a002857 :
     ∀ n : ℕ, 1 ≤ n → a002857 n = a055621 n - a055152 n := by
@@ -146,24 +72,13 @@ lemma solve_a002857 :
     hypergraphEquiv n x.val y.val)
   let QImprop := Quot (fun x y : { H : Finset (Finset (Fin n)) // IsImproperCover n H } =>
     hypergraphEquiv n x.val y.val)
-  -- Equivalence 1: `QPost ≃ QImprop` via `fnToHyp` / `hypToFn`
+
   have e1 : QPost ≃ QImprop := by
-    refine
-      { toFun := Quot.lift
-          (fun x => Quot.mk _ ⟨fnToHyp x.val, (isImproperCover_iff n _).mpr
-            ((isPostBoolFn_iff_fnToHyp x.val).mp x.property)⟩)
-          (fun x y hxy => Quot.sound ((boolFnEquiv_iff_fnToHyp x.val y.val).mp hxy))
-        invFun := Quot.lift
-          (fun x => Quot.mk _ ⟨hypToFn x.val, (isPostBoolFn_iff_fnToHyp _).mpr
-            (by rw [fnToHyp_hypToFn]; exact (isImproperCover_iff n _).mp x.property)⟩)
-          (fun x y hxy => Quot.sound ((boolFnEquiv_iff_fnToHyp _ _).mpr
-            (by simpa [fnToHyp_hypToFn] using hxy)))
-        left_inv := fun q => by
-          induction q using Quot.ind with
-          | _ x => exact congr_arg (Quot.mk _) (Subtype.ext (hypToFn_fnToHyp x.val))
-        right_inv := fun q => by
-          induction q using Quot.ind with
-          | _ x => exact congr_arg (Quot.mk _) (Subtype.ext (fnToHyp_hypToFn x.val)) }
+    apply Quot.congr (family.subtypeEquiv post_iff)
+    intro f g
+    change (∃ σ, permActBoolFn σ f.val = g.val) ↔
+      ∃ σ, permActHypergraph σ (family f.val) = family g.val
+    exact exists_congr fun σ => by rw [← equivariant, family.injective.eq_iff]
   -- Equivalence 2: `QCov ≃ QProp ⊕ QImprop`
   have e2 : QCov ≃ QProp ⊕ QImprop := by
     let toSum : { H : Finset (Finset (Fin n)) // IsCover n H } → QProp ⊕ QImprop := fun x =>
@@ -216,7 +131,7 @@ lemma solve_a002857 :
   change Nat.card QPost = Nat.card QCov - Nat.card QProp
   omega
 
-end OMA.P_oeis_a002857
+end OMA.PostCovers
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a002857.main :=
-  OMA.P_oeis_a002857.solve_a002857
+  OMA.PostCovers.solve_a002857

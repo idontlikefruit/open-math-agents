@@ -1,53 +1,46 @@
 import OMAReductions.R_Erdos766_erdos_766_variants_minExtremalNumber_strictMonoOn_R1
 
-/-!
-Discharges `k ≤ 4` (empty interval `Set.Ioc k (k ^ 2 / 4)`), derives the adjacent-step strict
-inequality `minExtremalNumber n k l < minExtremalNumber n k (l + 1)` in `ℕ∞` via `iInf₂_le` and
-`le_iInf₂`, and lifts adjacent steps to `StrictMonoOn` on `Set.Ioc k (k ^ 2 / 4)`.
--/
+open Filter
 
-namespace OMA.R_Erdos766_erdos_766_variants_minExtremalNumber_strictMonoOn_R1
-
-private lemma strictMonoOn_Ioc_of_step {f : ℕ → ℕ∞} {a b : ℕ}
-    (hstep : ∀ l : ℕ, a < l → l + 1 ≤ b → f l < f (l + 1)) :
-    StrictMonoOn f (Set.Ioc a b) := by
-  intro x hx y hy hxy
-  obtain ⟨d, rfl⟩ : ∃ d, y = x + (d + 1) := ⟨y - x - 1, by omega⟩
-  induction d with
-  | zero =>
-    exact hstep x hx.1 (by have := hy.2; omega)
-  | succ d ih =>
-    have hx1 := hx.1
-    have hy2 := hy.2
-    have hprev : f x < f (x + (d + 1)) := ih ⟨by omega, by omega⟩ (by omega)
-    have hlast : f (x + (d + 1)) < f (x + (d + 1) + 1) :=
-      hstep (x + (d + 1)) (by omega) (by omega)
-    exact lt_trans hprev hlast
-
-end OMA.R_Erdos766_erdos_766_variants_minExtremalNumber_strictMonoOn_R1
-
-theorem OMA.solution : OMA.R_Erdos766_erdos_766_variants_minExtremalNumber_strictMonoOn_R1.H1 := by
-  intro h2 k
-  by_cases hk5 : 5 ≤ k
-  · obtain ⟨N₀, hN₀⟩ := h2 k hk5
-    refine Filter.eventually_atTop.mpr ⟨N₀, fun n hn => ?_⟩
-    refine OMA.R_Erdos766_erdos_766_variants_minExtremalNumber_strictMonoOn_R1.strictMonoOn_Ioc_of_step
-      fun l hl1 hl2 => ?_
-    obtain ⟨G₁, hG₁, hlt⟩ := hN₀ n hn l hl1 hl2
-    have h1 : Erdos766.minExtremalNumber n k l ≤ (SimpleGraph.extremalNumber n G₁ : ℕ∞) :=
-      Erdos766.minExtremalNumber_le n G₁ hG₁
-    have h2' : ((SimpleGraph.extremalNumber n G₁ + 1 : ℕ) : ℕ∞) ≤
-        Erdos766.minExtremalNumber n k (l + 1) := by
-      unfold Erdos766.minExtremalNumber
-      refine le_iInf₂ fun G₂ hG₂ => ?_
-      exact_mod_cast (hlt G₂ hG₂)
-    have hstrict : (SimpleGraph.extremalNumber n G₁ : ℕ∞) <
-        ((SimpleGraph.extremalNumber n G₁ + 1 : ℕ) : ℕ∞) := by
-      exact_mod_cast Nat.lt_succ_self (SimpleGraph.extremalNumber n G₁)
-    exact lt_of_le_of_lt h1 (lt_of_lt_of_le hstrict h2')
-  · refine Filter.eventually_atTop.mpr ⟨0, fun n _ x hx y hy hxy => ?_⟩
-    have hk4 : k ≤ 4 := by omega
-    have hle : k ^ 2 / 4 ≤ k := by interval_cases k <;> omega
-    have h1 := hx.1
-    have h2' := hx.2
+theorem OMA.solution :
+    OMA.R_Erdos766_erdos_766_variants_minExtremalNumber_strictMonoOn_R1.H1 := by
+  intro hcore k
+  by_cases hk : 5 ≤ k
+  · obtain ⟨N₀, hN₀⟩ := hcore k hk
+    rw [eventually_atTop]
+    refine ⟨N₀, fun n hn => ?_⟩
+    have hadj : ∀ l : ℕ, k < l → l + 1 ≤ k ^ 2 / 4 →
+        Erdos766.minExtremalNumber n k l < Erdos766.minExtremalNumber n k (l + 1) := by
+      intro l hkl hl1
+      obtain ⟨G₁, hG₁, hlt⟩ := hN₀ n hn l hkl hl1
+      have hle1 : Erdos766.minExtremalNumber n k l ≤ (SimpleGraph.extremalNumber n G₁ : ℕ∞) :=
+        Erdos766.minExtremalNumber_le n G₁ hG₁
+      have hle2 : ((SimpleGraph.extremalNumber n G₁ + 1 : ℕ) : ℕ∞) ≤
+          Erdos766.minExtremalNumber n k (l + 1) := by
+        unfold Erdos766.minExtremalNumber
+        refine le_iInf₂ fun G₂ hG₂ => ?_
+        have hstep : SimpleGraph.extremalNumber n G₁ + 1 ≤ SimpleGraph.extremalNumber n G₂ :=
+          hlt G₂ hG₂
+        exact_mod_cast hstep
+      have hstrict : (SimpleGraph.extremalNumber n G₁ : ℕ∞) <
+          ((SimpleGraph.extremalNumber n G₁ + 1 : ℕ) : ℕ∞) := by
+        exact_mod_cast Nat.lt_succ_self (SimpleGraph.extremalNumber n G₁)
+      exact lt_of_le_of_lt hle1 (lt_of_lt_of_le hstrict hle2)
+    intro a ha b hb hab
+    have ha1 : k < a := ha.1
+    have hb2 : b ≤ k ^ 2 / 4 := hb.2
+    induction b, hab using Nat.le_induction with
+    | base =>
+      exact hadj a ha1 hb2
+    | succ m hm ih =>
+      have h1 : Erdos766.minExtremalNumber n k a < Erdos766.minExtremalNumber n k m :=
+        ih ⟨by omega, by omega⟩ (by omega)
+      have h2 : Erdos766.minExtremalNumber n k m < Erdos766.minExtremalNumber n k (m + 1) :=
+        hadj m (by omega) hb2
+      exact lt_trans h1 h2
+  · refine Eventually.of_forall fun n a ha b _ _ => ?_
+    have ha1 : k < a := ha.1
+    have ha2 : a ≤ k ^ 2 / 4 := ha.2
+    have hle : k ^ 2 / 4 ≤ k := by
+      interval_cases k <;> omega
     omega

@@ -370,7 +370,11 @@ state_save() {
   if [[ -f "$ROOT/writer-decisions.log" ]]; then
     tail -n 2048 "$ROOT/writer-decisions.log" > "$D/writer-decisions.log" || return 1
   else : > "$D/writer-decisions.log" || return 1; fi
-  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv flaghold.tsv saved vlog.txt status.txt writer-decisions.log; do
+  # The last scan records which earlier review held each checked PR.
+  if [[ -f "$ROOT/writer-selection.json" ]]; then
+    cp "$ROOT/writer-selection.json" "$D/writer-selection.json" || return 1
+  else : > "$D/writer-selection.json" || return 1; fi
+  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv flaghold.tsv saved vlog.txt status.txt writer-decisions.log writer-selection.json; do
         printf '100644 blob %s\t%s\n' "$($G hash-object -w "$D/$F")" "$F"; done | $G mktree) || return 0
   C=$($G -c user.name=oma-merger -c user.email=oma-merger@users.noreply.github.com commit-tree "$T" -m "merger state") || return 0
   timeout 60 $G push -q --force origin "$C:refs/heads/merger-state" 2>/dev/null && echo "merger: state saved ($(wc -l < "$D/queue.tsv") queued)"
@@ -751,6 +755,17 @@ site_hold_save() {
   fi
   return 0
 }
+pin_batch_verdict() {
+  local dir=$1 id=$2 head=$3 when=$4 pr=$5
+  # Both mergers can read the locked ticket. The worker below consumes this very
+  # snapshot even if the poller replaces the batch artifact after admission.
+  jq -ces --arg id "$id" --arg head "$head" --arg when "$when" --arg pr "$pr" --slurpfile current "$dir/verdict.json" '
+    select(length == 1) | .[0] |
+    select(.batch == {id:$id,pr:($pr|tonumber),head:$head,checked_at:$when} and .verdict == "accepted" and
+      (.problem | type == "string" and length > 0) and
+      ($current | length) == 1 and del(.batch) == $current[0])' \
+    "$dir/order.json" >&"$ORDER_FD" 2>/dev/null || :
+}
 verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot, $7 conclusion, $8 title, $9 mode
   local ID="$1" SHA="$2" ATT="$3" URL="$4" OLD="$5" B="$ROOT/base_$6" W="$ROOT/work_$6" CONC="$7" TITLE="$8" MODE="${9:-}" PR
   rm -rf "$W" && mkdir -p "$W" && ln -s "$B" "$W/base" || return 1
@@ -795,11 +810,16 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
       printf '%s\n' '{"verdict":"accepted","reason":""}' > "$W/artifact/verdict.json" || return 1
   elif [ "$MODE" = batch ]; then
     # a batch checker verdict, read from a trusted batch-check run by tools/batch_verdicts.sh (attempt 3: never re-run)
-    if [ ! -s "$ROOT/batch/$ID/verdict.json" ]; then
+    if [[ -n ${OMA_ORDER_TICKET:-} && -s $OMA_ORDER_TICKET ]]; then
+      # Use the same snapshot that allowed other problems past this lease.
+      mkdir -p "$W/artifact" && cp -- "$OMA_ORDER_TICKET" "$W/artifact/verdict.json" &&
+        jq -er '.batch.pr' "$W/artifact/verdict.json" > "$W/artifact/pr.txt" || return 1
+    elif [ ! -s "$ROOT/batch/$ID/verdict.json" ]; then
       missing_batch_verdict "$ID" "$SHA" "$ATT" "$URL" "$TITLE"   # tools/merger_order.sh: retry, acknowledge or release
       return 0
+    else
+      cp -r "$ROOT/batch/$ID" "$W/artifact" || return 1
     fi
-    cp -r "$ROOT/batch/$ID" "$W/artifact" || return 1
   elif ! gh run download "$ID" --repo "$REPO" -n verdict -D "$W/artifact" >/dev/null 2>&1; then
     # not finished yet (left the in-progress list for a re-run or a queue) or no artifact: look again later, twice at
     # most (an artifact that is gone stays gone; the batch checker answers that head instead)
@@ -966,14 +986,22 @@ prepare_writer_checkout() {
   if [[ ! -d $dir/base/.git ]]; then
     review_disk_fits "$SZ" || return 1
     tmp=$(mktemp -d "$ROOT/writer-copy.XXXXXXXX") || return 1
-    if ! ( flock -s -w 20 7 && cp -a "$ROOT/base" "$tmp/base" ) 7>>"$ROOT/base.lock" ||
-       ! rm -f -- "$tmp/base/.git/shallow.lock" || ! mv "$tmp" "$dir"; then
+    if ! (
+      mkdir -p "$tmp/base" || exit 1
+      ( flock -s -w 20 7 && cp -a "$ROOT/base/.git" "$tmp/base/.git" ) 7>>"$ROOT/base.lock" || exit 1
+      # Build a new index on this filesystem. Copying a populated index and its
+      # worktree invalidates the recorded file stats for the entire proof tree.
+      rm -f -- "$tmp/base/.git/index" "$tmp/base/.git/index.lock" "$tmp/base/.git/shallow.lock" || exit 1
+      timeout -k 10 180 git -C "$tmp/base" sparse-checkout set --no-cone '/*' '!/proofs/' &&
+        timeout -k 10 180 git -C "$tmp/base" reset --hard -q HEAD || exit 1
+      mv "$tmp" "$dir"
+    ); then
       rm -rf -- "$tmp"; return 1
     fi
   fi
 }
 start_durable_writer() {
-  local dir="$ROOT/writer-private" replacement="$ROOT/writer-private-recovery"
+  local dir="$ROOT/writer-sparse" replacement="$ROOT/writer-sparse-recovery"
   [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -n ${OMA_WRITER_PG_URL:-} ]] || return 0
   # One replacement per runner. If disk is tight or the replacement also
   # gets stuck, the marked checkout reconciles and returns unstaged reviews.
@@ -1210,8 +1238,6 @@ slow_poll() {
     # community problem proposals (tools/proposal_vote.py) and review reports (tools/review_vote.py): the tallies run here every 30 minutes, because the separate
     # proposals.yml schedule waits behind the proof checks in the runner queue and its scheduled runs were never started
     # (29 Nov). Same trusted rules: it reads the proposed file through the API and never runs pull request code.
-    # Physics proposals and physics review reports too when the job has PHYSICS_PROPOSALS=1 (backlog.yml passes the
-    # repository variable): without it, the 30 Nov physics proposals waited for proposals.yml's rare runs.
     # Review reports run first, with their own time limit (30 Nov: one `timeout 900` for all three cut review_vote.py
     # every pass, and its block-buffered output was lost with it). review_vote stops by itself after MAX_SECONDS and
     # reads reports that can be decided now first. `-u` because -I ignores PYTHONUNBUFFERED; `sed -u` for live lines.
@@ -1221,8 +1247,7 @@ slow_poll() {
       ( GH_TOKEN="$GH_TOKEN_BASE" REPO="$REPO" PYTHONUNBUFFERED=1 timeout 1560 flock -n "$ROOT/proposals.lock" sh -c '
           [ -f "$0/base/tools/review_vote.py" ] && REVIEW_VOTE_STATE="$0/review_vote_state.json" MAX_SECONDS=1200 timeout 1260 python3 -I -u "$0/base/tools/review_vote.py" 2>&1 | sed -u "s/^/reviews: /"
           timeout 300 sh -c '"'"'
-            python3 -I -u "$0/base/tools/proposal_vote.py" 2>&1 | sed -u "s/^/proposals: /"
-            [ "${PHYSICS_PROPOSALS:-}" = 1 ] && [ -f "$0/base/tools/physics_review_vote.py" ] && python3 -I -u "$0/base/tools/physics_review_vote.py" 2>&1 | sed -u "s/^/physics reviews: /"'"'"' "$0"' "$ROOT" ) &
+            python3 -I -u "$0/base/tools/proposal_vote.py" 2>&1 | sed -u "s/^/proposals: /"'"'"' "$0"' "$ROOT" ) &
     fi
     # backlog: only when no pass is running and with budget to spare for the verdicts; every 15 minutes while the
     # verdict queue is empty, and at least once an hour otherwise (29 Nov: the queue never empties at ~14,000 pull
@@ -1399,6 +1424,10 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       QI=$((QI - 1)); ORDER_ADMIT_AFTER=$((NOW + 30))
       echo "$(date -u +%H:%M:%S) review admission deferred: unable to mark the run in progress" >> "$ROOT/merger_out.txt"
       break
+    fi
+    if [[ $OMA_ORDER_MODE != off && $MODE == batch && $ATT == 3 && $CONC == success && -s $ROOT/batch/$ID/order.json ]] &&
+        canonical_batch_identity "$ID" "$SHA" "$URL" "$TITLE"; then
+      pin_batch_verdict "$ROOT/batch/$ID" "$ID" "$SHA" "$UPD" "${TITLE#batch #}"
     fi
     # Clear the previous occupant's marker before the child can be counted.
     rm -f -- "$ROOT/work_$i/writer-waiting"

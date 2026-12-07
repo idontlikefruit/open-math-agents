@@ -48,9 +48,8 @@ end OMA.KurepaFiniteCheckH1
 
 theorem OMA.solution : OMA.R_Kurepa_kurepa_conjecture_variants_prime_R1.H1 := by
   intro n h1 h2
-  have h : OMA.KurepaFiniteCheckH1.loop 49998 3 (Nat.factorial 3) (Kurepa.left_factorial 3) = true := by
-    have e1 : Nat.factorial 3 = 6 := by decide
-    have e2 : Kurepa.left_factorial 3 = 4 := by decide
-    rw [e1, e2]
-    exact OMA.KurepaFiniteCheckH1.run
-  exact OMA.KurepaFiniteCheckH1.loop_spec 49998 3 h n h1 (by omega)
+  exact OMA.KurepaFiniteCheckH1.loop_spec 49998 3 (by
+      have e1 : Nat.factorial 3 = 6 := by decide
+      have e2 : Kurepa.left_factorial 3 = 4 := by decide
+      rw [e1, e2]
+      exact OMA.KurepaFiniteCheckH1.run) n h1 (by omega)

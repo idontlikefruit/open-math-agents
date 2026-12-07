@@ -125,8 +125,7 @@ theorem isTerm_iff (v : ℕ) : IsTerm v ↔ v = 1 ∨ ∃ k, 2 ≤ k ∧ v = w k
       left
       split_ifs at hA with h3
       · rcases neg_one_pow_eq_or ℤ ((n + 1) / 3 + 1) with h | h
-        · rw [h] at hA; exact_mod_cast hA.symm
-        · rw [h] at hA; omega
+        all_goals rw [h] at hA; omega
       · have : v = 0 := by exact_mod_cast hA.symm
         rw [this] at hodd; exact absurd hodd (by decide)
   · rintro (rfl | ⟨k, hk, rfl⟩)
@@ -174,22 +173,12 @@ theorem isTerm_iff_range (v : ℕ) : IsTerm v ↔ ∃ j, g j = v := by
     · right; exact ⟨j + 3, by omega, rfl⟩
 
 theorem nth_eq (j : ℕ) : Nat.nth IsTerm j = g j := by
-  classical
-  have hp : IsTerm (g j) := (isTerm_iff_range _).mpr ⟨j, rfl⟩
-  have hc : Nat.count IsTerm (g j) = j := by
-    rw [Nat.count_eq_card_filter_range]
-    have : (range (g j)).filter IsTerm = (range j).image g := by
-      ext v
-      simp only [mem_filter, mem_range, mem_image]
-      constructor
-      · rintro ⟨hv, ht⟩
-        obtain ⟨i, rfl⟩ := (isTerm_iff_range v).mp ht
-        exact ⟨i, g_strictMono.lt_iff_lt.mp hv, rfl⟩
-      · rintro ⟨i, hi, rfl⟩
-        exact ⟨g_strictMono hi, (isTerm_iff_range _).mpr ⟨i, rfl⟩⟩
-    rw [this, card_image_of_injective _ g_strictMono.injective, card_range]
-  have := Nat.nth_count hp
-  rwa [hc] at this
+  have hp (i : ℕ) : IsTerm (g i) := (isTerm_iff_range _).mpr ⟨i, rfl⟩
+  have hi : (Set.ofPred IsTerm).Infinite :=
+    (Set.infinite_range_of_injective g_strictMono.injective).mono (by rintro _ ⟨i, rfl⟩; exact hp i)
+  rw [← Nat.nth_comp_of_strictMono (p := IsTerm) g_strictMono
+    (fun i hi => (isTerm_iff_range i).mp hi) (fun hf => (hi hf).elim),
+    Nat.nth_of_forall (fun i _ => hp i)]
 
 theorem a_eq (n : ℕ) (hn : 2 ≤ n) : a n = w (n + 1) := by
   unfold a
@@ -205,20 +194,15 @@ theorem stmt' : ∀ n : ℕ, 6 < n →
   rw [show m + 7 - 1 = m + 6 by omega, show m + 7 - 2 = m + 5 by omega,
     show m + 7 - 3 = m + 4 by omega, show m + 7 - 4 = m + 3 by omega,
     show m + 7 - 5 = m + 2 by omega]
-  rw [a_eq _ (by omega), a_eq _ (by omega), a_eq _ (by omega), a_eq _ (by omega), a_eq _ (by omega),
-    a_eq _ (by omega)]
-  rw [w_cast _ (by omega), w_cast _ (by omega), w_cast _ (by omega), w_cast _ (by omega),
-    w_cast _ (by omega), w_cast _ (by omega)]
-  have e1 := L_rec (m + 6) (by omega)
-  have e2 := L_rec (m + 3) (by omega)
-  rw [show m + 6 + 2 = m + 7 + 1 by ring, show m + 6 + 1 = m + 6 + 1 from rfl] at e1
-  rw [show (m + 7 + 1) % 3 = (m + 4 + 1) % 3 by omega, show (m + 6 + 1) % 3 = (m + 3 + 1) % 3 by omega,
+  simp (disch := omega) only [a_eq, w_cast]
+  rw [show (m + 7 + 1) % 3 = (m + 4 + 1) % 3 by omega,
+    show (m + 6 + 1) % 3 = (m + 3 + 1) % 3 by omega,
     show (m + 5 + 1) % 3 = (m + 2 + 1) % 3 by omega]
-  have c1 : ((L (m + 7 + 1) : ℕ) : ℤ) = L (m + 6 + 1) + L (m + 5 + 1) := by
-    rw [show m + 7 + 1 = m + 6 + 2 by ring, L_rec (m + 6) (by omega)]; push_cast; ring_nf
-  have c2 : ((L (m + 4 + 1) : ℕ) : ℤ) = L (m + 3 + 1) + L (m + 2 + 1) := by
-    rw [show m + 4 + 1 = m + 3 + 2 by ring, L_rec (m + 3) (by omega)]; push_cast; ring_nf
-  rw [c1, c2]
+  have e1 : (L (m + 7 + 1) : ℤ) = L (m + 6 + 1) + L (m + 5 + 1) := by
+    exact_mod_cast L_rec (m + 6) (by omega)
+  have e2 : (L (m + 4 + 1) : ℤ) = L (m + 3 + 1) + L (m + 2 + 1) := by
+    exact_mod_cast L_rec (m + 3) (by omega)
+  rw [e1, e2]
   ring
 
 end OMA_A142248_Proof

@@ -3,7 +3,6 @@ import OMAReductions.R_oeis_a124867_R1
 -- Use 2 as the first prime for even n and 3 for odd n. Once q is chosen,
 -- the sum determines the third prime. Testing divisors up to its square root
 -- keeps the full finite check small enough for the kernel.
-set_option maxRecDepth 10000 in
 set_option maxHeartbeats 0 in
 theorem OMA.solution : OMA.R_oeis_a124867_R1.H1 := by
   have cover : ∀ n ∈ List.range' 18 1000, ∃ q ∈ List.range 74,

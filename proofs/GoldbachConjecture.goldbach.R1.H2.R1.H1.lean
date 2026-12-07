@@ -15,19 +15,17 @@ private lemma prime_of_coprime_six_sieve {k : ℕ} (hk : 2 ≤ k) (hcop : Nat.Co
   have hrp : r.Prime := Nat.minFac_prime (by omega)
   have hrd : r ∣ k := Nat.minFac_dvd k
   have hrsq : r ^ 2 ≤ k := Nat.minFac_sq_le_self (by omega) hnp
-  have hr2 : 2 ≤ r := hrp.two_le
-  have hr_ne2 : r ≠ 2 := by
-    intro h
-    have hg : 2 ∣ Nat.gcd k 6 := Nat.dvd_gcd (h ▸ hrd) (by decide)
-    rw [hcop.gcd_eq_one] at hg
-    exact absurd hg (by decide)
-  have hr_ne3 : r ≠ 3 := by
-    intro h
-    have hg : 3 ∣ Nat.gcd k 6 := Nat.dvd_gcd (h ▸ hrd) (by decide)
-    rw [hcop.gcd_eq_one] at hg
-    exact absurd hg (by decide)
-  have hr_ne4 : r ≠ 4 := fun h => absurd (h ▸ hrp) (by decide)
-  exact hdiv r hrp (by omega) hrsq hrd
+  have hr5 : 5 ≤ r := by
+    by_contra! h
+    have := hrp.ne_one
+    have h23 : r = 2 ∨ r = 3 := by
+      rcases hrp.eq_two_or_odd with e | hm
+      · exact Or.inl e
+      · omega
+    rcases h23 with h2 | h3
+    · rw [h2] at hrd; exact absurd (hcop.of_dvd_left hrd) (by decide)
+    · rw [h3] at hrd; exact absurd (hcop.of_dvd_left hrd) (by decide)
+  exact hdiv r hrp hr5 hrsq hrd
 
 theorem OMA.solution : OMA.R_GoldbachConjecture_goldbach_R1_H2_R1.H1 := by
   intro hsieve n hn heven

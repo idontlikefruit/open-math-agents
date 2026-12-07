@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# The site's own lane (batch-pr.yml's "site-<n>" jobs): claims from the site's queue back to back while the queue is
-# long, instead of one claim per shard per pass of the batch loop (tools/batch_pr.sh site_pass, which waits behind the
-# open batches: a pass takes up to the whole run). Each claim is tools/site_batch.sh, unchanged: the same claim from the
-# site (oldest receipt first, whole submissions, lib/submitstore.ts), the same filing order against open pull requests
-# and batches, the same checks, landing, report and credit. This lane only calls it more often. Claims never overlap
-# (the site leases each receipt to one claim), so the lanes and the shards share the queue safely.
-#   site_lane.sh      for SITE_LANE_MINUTES (200), then stops (the workflow's next run starts it again)
+# The site's own lane (batch-pr.yml run with the input lane=site-<n>: the jobs "site-<n>", each lane in its own
+# concurrency group): claims from the site's queue back to back while the queue is long, instead of one claim per shard
+# per pass of the batch loop (tools/batch_pr.sh site_pass, which waits behind the open batches: a pass takes up to the
+# whole run). Each claim is tools/site_batch.sh, unchanged: the same claim from the site (oldest receipt first, whole
+# submissions, lib/submitstore.ts), the same filing order against open pull requests and batches, the same checks,
+# landing, report and credit. This lane only calls it more often. Claims never overlap (the site leases each receipt to
+# one claim), so the lanes and the shards share the queue safely.
+#   site_lane.sh      for SITE_LANE_MINUTES (200), then stops (the lane's run starts the lane's next run)
+# Why it stopped, written to the file SITE_LANE_END_FILE names (if set) for the workflow: "time" (its time ran out: the
+# run starts the lane's next run), "short" (the queue stayed short: the batch loop's next run starts the lane again) or
+# "halted" (receipt numbers reused). Nothing else changes with it.
 # Each turn: the queue's length (GET /api/queue, counts.queued); below SITE_LANE_MIN_QUEUED (500) the lane waits
 # SITE_LANE_IDLE_SECONDS (300) and looks again, and once it has stayed below for SITE_LANE_IDLE_EXIT_MINUTES (30) it
 # stops (the shards' claims are enough then, and the runner is freed). Otherwise one claim, with:
@@ -37,7 +41,7 @@ empty_max=$(num "${SITE_LANE_EMPTY_CLAIMS:-}" 20)
 export BATCH_PUSH_GAP="${BATCH_PUSH_GAP:-150}" BATCH_PUSH_STAMP="$BC.last-push"
 log() { echo "$(date -u +%H:%M:%S) site lane: $*" >&2; }
 mkdir -p "$BC" || exit 1
-low_since=0; list_at=0; claims=0; landed=0; empty=0
+low_since=0; list_at=0; claims=0; landed=0; empty=0; why=time
 unset SITE_OPEN_QUEUE SITE_OPEN_QUEUE_AT
 while (( $(date +%s) < end )); do
   # the queue's length (public, at most a minute old): unreadable counts as long (the claim itself then says whether
@@ -45,7 +49,7 @@ while (( $(date +%s) < end )); do
   queued=$(curl -sS -m 20 "$SITE/api/queue" 2>/dev/null | jq -r '.counts.queued // empty | numbers' 2>/dev/null) || queued=""
   if [[ $queued =~ ^[0-9]+$ ]] && (( queued < min_queued )); then
     (( low_since )) || low_since=$(date +%s)
-    if (( $(date +%s) - low_since >= idle_exit * 60 )); then log "the queue has stayed under $min_queued receipts for ${idle_exit} minutes ($queued now): the lane stops"; break; fi
+    if (( $(date +%s) - low_since >= idle_exit * 60 )); then log "the queue has stayed under $min_queued receipts for ${idle_exit} minutes ($queued now): the lane stops"; why=short; break; fi
     log "$queued receipts queued (under $min_queued): looking again in ${idle}s"; sleep "$idle"; continue
   fi
   low_since=0
@@ -64,7 +68,7 @@ while (( $(date +%s) < end )); do
   [[ $n =~ ^[0-9]+$ ]] && landed=$(( landed + n ))
   if (( src == 5 )); then
     echo "::error title=Site queue halted::site_batch.sh: $(grep -m1 'receipt numbers are reused' "$BC.site.log" | cut -c1-300)"
-    log "receipt numbers reused: the lane stops"; break
+    log "receipt numbers reused: the lane stops"; why=halted; break
   fi
   # nothing reached a check (all decided or deferred first): the next claim at once, up to SITE_LANE_EMPTY_CLAIMS (20)
   # in a row (then a pause: the queue's claimable head is all deferred for now)
@@ -81,4 +85,5 @@ while (( $(date +%s) < end )); do
   fi
 done
 log "$claims claims, $landed files landed"
+[[ -z ${SITE_LANE_END_FILE:-} ]] || echo "$why" > "$SITE_LANE_END_FILE" || log "cannot write $SITE_LANE_END_FILE"
 exit 0

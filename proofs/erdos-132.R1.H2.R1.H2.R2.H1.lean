@@ -86,25 +86,19 @@ lemma circle_inter_le_two (o p : EuclideanSpace ℝ (Fin 2)) (hpo : p ≠ o) (r 
     have hroots := quad_three (4 * (v0 ^ 2 + v1 ^ 2)) (-4 * C * v1) (C ^ 2 - 4 * v0 ^ 2 * r ^ 2)
       (x₁ 1 - o 1) (x₂ 1 - o 1) (x₃ 1 - o 1) hApos
       (hpoly x₁ hq1 hl1) (hpoly x₂ hq2 hl2) (hpoly x₃ hq3 hl3)
+    have noeq : ∀ {x y : EuclideanSpace ℝ (Fin 2)}, x ∈ S → y ∈ S →
+        x 1 - o 1 = y 1 - o 1 → x = y := by
+      rintro x y hx hy h1
+      have h1' : x 1 = y 1 := by linarith
+      refine ext2 x y ?_ h1'
+      have hz : 2 * v0 * (x 0 - y 0) = 0 := by
+        linear_combination (heq_pt x hx).2 - (heq_pt y hy).2 - 2 * v1 * h1'
+      have := (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hv0)
+      linarith
     rcases hroots with e | e | e
-    · have hy : x₁ 1 = x₂ 1 := by linarith
-      have hx : x₁ 0 = x₂ 0 := by
-        have : 2 * v0 * (x₁ 0 - x₂ 0) = 0 := by linear_combination hl1 - hl2 - 2 * v1 * hy
-        have := (mul_eq_zero.mp this).resolve_left (mul_ne_zero (by norm_num) hv0)
-        linarith
-      exact h12 (ext2 x₁ x₂ hx hy)
-    · have hy : x₁ 1 = x₃ 1 := by linarith
-      have hx : x₁ 0 = x₃ 0 := by
-        have : 2 * v0 * (x₁ 0 - x₃ 0) = 0 := by linear_combination hl1 - hl3 - 2 * v1 * hy
-        have := (mul_eq_zero.mp this).resolve_left (mul_ne_zero (by norm_num) hv0)
-        linarith
-      exact h13 (ext2 x₁ x₃ hx hy)
-    · have hy : x₂ 1 = x₃ 1 := by linarith
-      have hx : x₂ 0 = x₃ 0 := by
-        have : 2 * v0 * (x₂ 0 - x₃ 0) = 0 := by linear_combination hl2 - hl3 - 2 * v1 * hy
-        have := (mul_eq_zero.mp this).resolve_left (mul_ne_zero (by norm_num) hv0)
-        linarith
-      exact h23 (ext2 x₂ x₃ hx hy)
+    · exact h12 (noeq hx₁ hx₂ e)
+    · exact h13 (noeq hx₁ hx₃ e)
+    · exact h23 (noeq hx₂ hx₃ e)
   · have hApos : 0 < 4 * (v0 ^ 2 + v1 ^ 2) := by positivity
     have hpoly : ∀ x : EuclideanSpace ℝ (Fin 2),
         (x 0 - o 0) ^ 2 + (x 1 - o 1) ^ 2 = r ^ 2 →
@@ -118,25 +112,19 @@ lemma circle_inter_le_two (o p : EuclideanSpace ℝ (Fin 2)) (hpo : p ≠ o) (r 
     have hroots := quad_three (4 * (v0 ^ 2 + v1 ^ 2)) (-4 * C * v0) (C ^ 2 - 4 * v1 ^ 2 * r ^ 2)
       (x₁ 0 - o 0) (x₂ 0 - o 0) (x₃ 0 - o 0) hApos
       (hpoly x₁ hq1 hl1) (hpoly x₂ hq2 hl2) (hpoly x₃ hq3 hl3)
+    have noeq : ∀ {x y : EuclideanSpace ℝ (Fin 2)}, x ∈ S → y ∈ S →
+        x 0 - o 0 = y 0 - o 0 → x = y := by
+      rintro x y hx hy h0
+      have h0' : x 0 = y 0 := by linarith
+      refine ext2 x y h0' ?_
+      have hz : 2 * v1 * (x 1 - y 1) = 0 := by
+        linear_combination (heq_pt x hx).2 - (heq_pt y hy).2 - 2 * v0 * h0'
+      have := (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hv1)
+      linarith
     rcases hroots with e | e | e
-    · have hx : x₁ 0 = x₂ 0 := by linarith
-      have hy : x₁ 1 = x₂ 1 := by
-        have : 2 * v1 * (x₁ 1 - x₂ 1) = 0 := by linear_combination hl1 - hl2 - 2 * v0 * hx
-        have := (mul_eq_zero.mp this).resolve_left (mul_ne_zero (by norm_num) hv1)
-        linarith
-      exact h12 (ext2 x₁ x₂ hx hy)
-    · have hx : x₁ 0 = x₃ 0 := by linarith
-      have hy : x₁ 1 = x₃ 1 := by
-        have : 2 * v1 * (x₁ 1 - x₃ 1) = 0 := by linear_combination hl1 - hl3 - 2 * v0 * hx
-        have := (mul_eq_zero.mp this).resolve_left (mul_ne_zero (by norm_num) hv1)
-        linarith
-      exact h13 (ext2 x₁ x₃ hx hy)
-    · have hx : x₂ 0 = x₃ 0 := by linarith
-      have hy : x₂ 1 = x₃ 1 := by
-        have : 2 * v1 * (x₂ 1 - x₃ 1) = 0 := by linear_combination hl2 - hl3 - 2 * v0 * hx
-        have := (mul_eq_zero.mp this).resolve_left (mul_ne_zero (by norm_num) hv1)
-        linarith
-      exact h23 (ext2 x₂ x₃ hx hy)
+    · exact h12 (noeq hx₁ hx₂ e)
+    · exact h13 (noeq hx₁ hx₃ e)
+    · exact h23 (noeq hx₂ hx₃ e)
 
 end Erdos132Circle
 

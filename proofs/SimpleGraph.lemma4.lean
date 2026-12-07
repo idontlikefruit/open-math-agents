@@ -3,8 +3,10 @@ import FormalConjectures.Paper.DegreeSequencesTriangleFree
 /-!
 # Extending a triangle-free graph by one bridge
 
-The new vertices form a bipartite graph with degree multiplicity three.
-A single bridge joins this graph to the selected vertex of the original graph.
+The bipartite degree gadget is from the previous proof on upstream main.
+Use Mathlib's graph sum and edge to attach it, and bound its minimum degree
+directly from the degree formulas.
+The first solution is credited to @DarkWingMcQuack.
 -/
 
 namespace OMA
@@ -25,10 +27,6 @@ def blockGraph (n : ℕ) : SimpleGraph ((Fin 4 × Fin n) ⊕ (Fin 4 × Fin n)) w
   symm := ⟨by rintro (a | a) (b | b) h <;> exact h⟩
   loopless := ⟨by rintro (a | a) <;> exact id⟩
 
-lemma card_ge_index {n : ℕ} (i : Fin n) :
-    (univ.filter fun j : Fin n ↦ i ≤ j).card = n - (i : ℕ) := by
-  simpa only [filter_le_eq_Ici] using Fin.card_Ici i
-
 def leftBase (b : Fin 4) : ℕ :=
   if b < 2 then 1 else 3
 
@@ -46,7 +44,8 @@ lemma blockGraph_degree_left {n : ℕ} [DecidableRel (blockGraph n).Adj]
   rw [degree_as_sum (blockGraph n), Fintype.sum_sum_type,
     Fintype.sum_prod_type, Fintype.sum_prod_type]
   fin_cases b <;>
-    simp [Fin.sum_univ_four, blockGraph, blockAdj, leftBase, card_ge_index, Fin.val_rev] <;> omega
+    simp [Fin.sum_univ_four, blockGraph, blockAdj, leftBase, filter_le_eq_Ici, Fin.card_Ici,
+      Fin.val_rev] <;> omega
 
 lemma blockGraph_degree_right {n : ℕ} [DecidableRel (blockGraph n).Adj]
     (b : Fin 4) (i : Fin n) :
@@ -55,7 +54,8 @@ lemma blockGraph_degree_right {n : ℕ} [DecidableRel (blockGraph n).Adj]
   rw [degree_as_sum (blockGraph n), Fintype.sum_sum_type,
     Fintype.sum_prod_type, Fintype.sum_prod_type]
   fin_cases b <;>
-    simp [Fin.sum_univ_four, blockGraph, blockAdj, rightBase, h, card_ge_index, Fin.val_rev] <;> omega
+    simp [Fin.sum_univ_four, blockGraph, blockAdj, rightBase, h, filter_le_eq_Ici, Fin.card_Ici,
+      Fin.val_rev] <;> omega
 
 lemma sum_degree_interval (n base d : ℕ) :
     (∑ i : Fin n, if base + (i : ℕ) + 1 = d then 1 else 0) =
@@ -102,7 +102,7 @@ lemma multiplicity_eq_three {V : Type*} [Fintype V] [DecidableEq V]
   simp [hMax]
 
 
-lemma cliqueFree_three_iff (G : SimpleGraph V) :
+lemma cliqueFree_three_iff {V : Type*} (G : SimpleGraph V) :
     G.CliqueFree 3 ↔ ∀ a b c : V, G.Adj a b → G.Adj b c → G.Adj c a → False := by
   classical
   constructor
@@ -112,40 +112,28 @@ lemma cliqueFree_three_iff (G : SimpleGraph V) :
     obtain ⟨a,b,c,hab,hac,hbc,-⟩ := is3Clique_iff.mp hs
     exact h a b c hab hbc hac.symm
 
-def bridgeGraph {A B : Type*} (G : SimpleGraph A) (J : SimpleGraph B)
-    (v : A) (w : B) : SimpleGraph (A ⊕ B) where
-  Adj
-    | .inl a, .inl b => G.Adj a b
-    | .inr a, .inr b => J.Adj a b
-    | .inl a, .inr b => a = v ∧ b = w
-    | .inr b, .inl a => a = v ∧ b = w
-  symm := ⟨fun a b h => by cases a <;> cases b <;> first | exact h | exact h.symm⟩
-  loopless := ⟨by rintro (a|b); exact G.irrefl; exact J.irrefl⟩
+abbrev bridgeGraph {A B : Type*} (G : SimpleGraph A) (J : SimpleGraph B) (v : A) (w : B) :=
+  G.sum J ⊔ edge (.inl v) (.inr w)
 
 lemma bridgeGraph_cliqueFree {A B : Type*} {G : SimpleGraph A} {J : SimpleGraph B}
     (hg : G.CliqueFree 3) (hj : J.CliqueFree 3) (v : A) (w : B) :
     (bridgeGraph G J v w).CliqueFree 3 := by
   rw [cliqueFree_three_iff] at hg hj ⊢
-  intro a b c hab hbc hca
-  cases a <;> cases b <;> cases c <;>
-    simp only [bridgeGraph] at hab hbc hca
+  rintro (a|a) (b|b) (c|c) hab hbc hca <;>
+    simp [bridgeGraph, SimpleGraph.sum, edge_adj] at hab hbc hca
   all_goals first | exact hg _ _ _ hab hbc hca | exact hj _ _ _ hab hbc hca |
     grind [G.irrefl, J.irrefl]
 
 lemma blockGraph_cliqueFree (n : ℕ) : (blockGraph n).CliqueFree 3 := by
   rw [cliqueFree_three_iff]
-  intro a b c hab hbc hca
-  cases a <;> cases b <;> cases c <;> simp_all [blockGraph]
+  rintro (a|a) (b|b) (c|c) <;> simp [blockGraph]
 
 lemma bridgeGraph_degree_left {A B : Type*} [Fintype A] [Fintype B] [DecidableEq A]
     [DecidableEq B] (G : SimpleGraph A) (J : SimpleGraph B) (v : A) (w : B)
     [DecidableRel G.Adj] [DecidableRel (bridgeGraph G J v w).Adj] (a : A) :
     (bridgeGraph G J v w).degree (.inl a) = G.degree a + if a = v then 1 else 0 := by
   rw [degree_as_sum (bridgeGraph G J v w), Fintype.sum_sum_type, degree_as_sum G]
-  congr 1
-  · exact Finset.sum_congr rfl fun b _ => by
-      by_cases h : G.Adj a b <;> simp_all [bridgeGraph]
-  · by_cases h : a = v <;> simp [bridgeGraph, h]
+  by_cases h : a = v <;> simp [bridgeGraph, SimpleGraph.sum, edge_adj, h]
 
 
 end OMA
@@ -171,50 +159,50 @@ theorem OMA.solution : type_of% @SimpleGraph.lemma4 := by
   let hDecH : DecidableRel H.Adj := Classical.decRel _
   let i : G ↪g H := {
     toEmbedding := label.toEmbedding.trans Function.Embedding.inl
-    map_rel_iff' := by
-      intro x y
-      change G.Adj (label.symm (label x)) (label.symm (label y)) ↔ G.Adj x y
-      simp }
-  have hDegree (b : A) : G'.degree (label b) = G.degree b := by
+    map_rel_iff' := by simp [H, bridgeGraph, G', edge_adj] }
+  have degree_in_H (b : A) : H.degree (i b) = G.degree b + if b = a then 1 else 0 := by
     have h := (relabel.degree_eq (label b)).symm
     change G'.degree (label b) = G.degree (label.symm (label b)) at h
-    rwa [label.symm_apply_apply] at h
+    change H.degree (.inl (label b)) = _
+    rw [bridgeGraph_degree_left, h, label.symm_apply_apply]
+    simp
 
   refine ⟨A' ⊕ B, inferInstance, H, hDecH, i, bridgeGraph_cliqueFree (CliqueFree.comap relabel.isContained hG)
     (blockGraph_cliqueFree n) (label a) w, ?_, ?_, ?_⟩
-  · change H.degree (.inl (label a)) = G.degree a + 1
-    rw [bridgeGraph_degree_left, hDegree]
-    simp
+  · simp [degree_in_H]
   · intro b hb
-    change H.degree (.inl (label b)) = G.degree b
-    rw [bridgeGraph_degree_left, hDegree]
-    simp [hb]
+    simp [degree_in_H, hb]
   · let K := H.induce (Set.compl (Set.range i))
     have outside : Set.compl (Set.range i) = Set.range (Sum.inr : B → A' ⊕ B) := by
       change (Set.range (Sum.inl ∘ label))ᶜ = _
       rw [label.surjective.range_comp, Set.compl_range_inl]
     let e : B ≃ ↥(Set.compl (Set.range i)) := (Equiv.ofInjective (Sum.inr : B → A' ⊕ B) Sum.inr_injective).trans
       (Equiv.setCongr outside.symm)
-    let iso : J ≃g K := { toEquiv := e, map_rel_iff' := Iff.rfl }
-    have hDeg (a : B) : J.degree a = K.degree (e a) := (iso.degree_eq a).symm
+    let iso : J ≃g K :=
+      { toEquiv := e
+        map_rel_iff' := by
+          intro x y
+          change H.Adj (.inr x) (.inr y) ↔ J.Adj x y
+          simp [H, bridgeGraph, edge_adj] }
+    have degrees (b : B) : K.degree (e b) = J.degree b := iso.degree_eq b
     have hCount (d : ℕ) : countDegreeK J d = countDegreeK K d := by
       simp only [countDegreeK, Finset.card_filter]
       apply Fintype.sum_equiv e
       intro a
-      rw [hDeg]
+      rw [degrees]
     change degreeSequenceMultiplicity K = 3 ∧ n ≤ K.minDegree
     constructor
-    · refine multiplicity_eq_three K (d := n + 1) ?_ ?_
-      · rw [← hCount, blockGraph_count]
-        split_ifs <;> omega
-      · intro d
+    · refine multiplicity_eq_three K (d := n + 1) ?_ (fun d => ?_)
+      all_goals
         rw [← hCount, blockGraph_count]
         split_ifs <;> omega
     · let : Nonempty ↥(Set.compl (Set.range i)) := ⟨e w⟩
       apply K.le_minDegree_of_forall_le_degree
-      intro a
-      by_contra! h
-      have pos : 0 < countDegreeK K (K.degree a) :=
-        card_pos.mpr ⟨a, mem_filter.mpr ⟨mem_univ _, rfl⟩⟩
-      rw [← hCount, blockGraph_count] at pos
-      split_ifs at pos <;> omega
+      intro u
+      obtain ⟨b, rfl⟩ := e.surjective u
+      rw [degrees]
+      rcases b with ⟨j, k⟩ | ⟨j, k⟩
+      · rw [@blockGraph_degree_left n hDecJ j k]
+        fin_cases j <;> simp [leftBase] <;> omega
+      · rw [@blockGraph_degree_right n hDecJ j k]
+        fin_cases j <;> simp [rightBase] <;> omega

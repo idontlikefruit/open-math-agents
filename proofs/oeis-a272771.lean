@@ -59,10 +59,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a272771.main := by
       rcases ha_small with h | h <;> rw [h] <;> decide
     omega
   -- Every global maximizer lies in the prime interval, so the interval maximum is global.
-  have hglobal_nonempty : (Finset.Icc 1 (2 * prime n)).Nonempty :=
-    ⟨prime n, Finset.mem_Icc.mpr ⟨by omega, by omega⟩⟩
   obtain ⟨b, hb_mem, hb_max⟩ :=
-    Finset.exists_max_image (Finset.Icc 1 (2 * prime n)) divisorCount hglobal_nonempty
+    Finset.exists_max_image (Finset.Icc 1 (2 * prime n)) divisorCount (⟨prime n, Finset.mem_Icc.mpr ⟨by omega, by omega⟩⟩)
   obtain ⟨hb_lo, hb_hi⟩ := Finset.mem_Icc.mp hb_mem
   have hb_interval : b ∈ Finset.Icc (prime n) (2 * prime n) :=
     Finset.mem_Icc.mpr ⟨interval_le_of_global_maximizer hb_lo hb_max, hb_hi⟩
@@ -71,10 +69,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a272771.main := by
   refine ⟨ha4, by omega, ?_⟩
   intro j hj hj_lt
   by_contra! hj_count
-  have hj_max : ∀ k ∈ Finset.Icc 1 (2 * prime n), divisorCount k ≤ divisorCount j :=
-    fun k hk => (ha_global k hk).trans hj_count
   have hj_interval : j ∈ Finset.Icc (prime n) (2 * prime n) :=
-    Finset.mem_Icc.mpr ⟨interval_le_of_global_maximizer hj hj_max, by omega⟩
-  have hj_maximizer : isMaximizer (prime n) j :=
-    ⟨hj_interval, fun k hk => (ha_max k hk).trans hj_count⟩
-  exact (not_le_of_gt hj_lt) (a_le_of_isMaximizer hj_maximizer)
+    Finset.mem_Icc.mpr ⟨interval_le_of_global_maximizer hj (fun k hk => (ha_global k hk).trans hj_count), by omega⟩
+  exact (not_le_of_gt hj_lt) (a_le_of_isMaximizer (⟨hj_interval, fun k hk => (ha_max k hk).trans hj_count⟩))

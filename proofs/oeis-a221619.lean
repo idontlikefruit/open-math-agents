@@ -110,16 +110,11 @@ lemma W_succ (n : ℕ) (x : Equiv.Perm (Fin 4)) :
   · congr 1
     ext g
     simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-    constructor
-    · rintro ⟨⟨_, hg⟩, h0⟩
-      exact ⟨hg, h0⟩
-    · rintro ⟨hg, h0⟩
-      exact ⟨⟨h0 ▸ hxy, hg⟩, h0⟩
+    grind
   · rw [Finset.card_eq_zero]
     ext g
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    rintro ⟨⟨hle, _⟩, h0⟩
-    exact hxy (h0 ▸ hle)
+    grind
 
 /-- Eulerian numbers for four letters. -/
 def w : ℕ → ℤ
@@ -162,12 +157,7 @@ lemma W_eq_V (n : ℕ) (p : Equiv.Perm (Fin 4)) : (W n p : ℤ) = V n (des p) :=
   | succ n ih =>
     rw [W_succ, V_succ]
     push_cast
-    have h : ∀ q : Equiv.Perm (Fin 4),
-        (if des p ≤ des q then (W n q : ℤ) else 0) =
-          (fun d => if des p ≤ d then V n d else 0) (des q) := fun q => by
-      simp only [ih q]
-    rw [Finset.sum_congr rfl (fun q _ => h q)]
-    exact sum_by_des (fun d => if des p ≤ d then V n d else 0)
+    simpa only [ih] using sum_by_des (fun d => if des p ≤ d then V n d else 0)
 
 lemma a_V (n : ℕ) : (a (n + 1) : ℤ) = ∑ d ∈ Finset.range 4, w d * V n d := by
   rw [a_succ]
@@ -223,13 +213,9 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (a n : ℤ)) 
   · interval_cases n <;> simp [v1, v2, v3, v4]
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
     have h := a_rec m
-    simp only [show m + 5 - 1 = m + 4 by omega, show m + 5 - 2 = m + 3 by omega,
-      show m + 5 - 3 = m + 2 by omega, show m + 5 - 4 = m + 1 by omega,
-      show ¬ m + 5 = 0 by omega, show ¬ m + 4 = 0 by omega, show ¬ m + 3 = 0 by omega,
-      show ¬ m + 2 = 0 by omega, show ¬ m + 1 = 0 by omega, show 4 ≤ m + 5 by omega,
-      show 3 ≤ m + 5 by omega, show 2 ≤ m + 5 by omega, show 1 ≤ m + 5 by omega,
-      show ¬ m + 5 = 4 by omega, show ¬ m + 5 = 3 by omega, show ¬ m + 5 = 2 by omega,
-      show ¬ m + 5 = 1 by omega, if_true, if_false]
+    simp (disch := omega) only [if_pos, if_neg,
+      show m + 5 - 1 = m + 4 by omega, show m + 5 - 2 = m + 3 by omega,
+      show m + 5 - 3 = m + 2 by omega, show m + 5 - 4 = m + 1 by omega]
     rw [h]
     ring
 

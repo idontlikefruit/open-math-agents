@@ -1,94 +1,60 @@
 import OMAStatements.S_oeis_a301534
+import Mathlib
 
-/-!
-# A counterexample to Zhi-Wei Sun’s conjecture for primes congruent to 7 modulo 12
+/-! Disproof at the prime `p = 28662666283`. For every `z < 31` the number `p - 15 * 2 ^ z` is
+divisible exactly once by a prime `q` with Jacobi symbol `(-3 / q) = -1`, so it is not of the
+form `x ^ 2 + 3 * y ^ 2`. -/
 
-Steven Enamakel’s November 2026 research archive reports the counterexample
-28,662,666,283. Michael D. Hirschhorn gives the representation formula for
-x² + 3y² in Three Classical Results on Representations of a Number.
-We verify the prime and an obstructing prime divisor for each remainder.
--/
+namespace OMA.D301534
 
-namespace SunThree
-
-/-- The prime factors of the group order supply the tests in Édouard Lucas's criterion. -/
-private theorem checkLucas (p : ℕ) (a : ZMod p) (factors : List ℕ)
-    (hprod : factors.prod = p - 1) (ha : a ^ (p - 1) = 1)
-    (hf : ∀ q ∈ factors, Nat.Prime q ∧ a ^ ((p - 1) / q) ≠ 1) : Nat.Prime p := by
-  apply lucas_primality p a ha
-  intro q hq hdiv
-  rw [← hprod] at hdiv
-  obtain ⟨r, hr, hqr⟩ := (Nat.prime_iff.mp hq).dvd_prod_iff.mp hdiv
-  obtain rfl := (Nat.prime_dvd_prime_iff_eq hq (hf r hr).1).mp hqr
-  exact (hf q hr).2
-
-theorem witnessPrime : Nat.Prime 28662666283 := by
-  apply checkLucas _ 5 [2, 3, 3, 113, 151, 93323] (by decide) (by reduce_mod_char)
-  intro q h
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals
-    constructor
-    · norm_num
-    · reduce_mod_char
-      decide
-
-/-- At a prime where negative three is a nonsquare, a zero of the form has both coordinates zero. -/
-theorem bad_norm {p m : ℕ} (hp : p.Prime) (hj : jacobiSym (-3) p = -1)
-    (hp1 : p ∣ m) (hp2 : ¬ p ^ 2 ∣ m) (x y : ℕ) : x ^ 2 + 3 * y ^ 2 ≠ m := by
-  rintro rfl
-  let : Fact p.Prime := ⟨hp⟩
-  have h := (ZMod.natCast_eq_zero_iff _ p).2 hp1
-  push_cast at h
+/-- A prime modulo which `-3` is not a square, dividing `x ^ 2 + 3 * y ^ 2`, divides it twice. -/
+theorem sq (p : ℕ) (hp : p.Prime) (hj : jacobiSym (-3) p = -1) (x y : ℤ)
+    (hd : (p : ℤ) ∣ x ^ 2 + 3 * y ^ 2) : (p : ℤ) ^ 2 ∣ x ^ 2 + 3 * y ^ 2 := by
+  haveI := Fact.mk hp
+  have h : (x : ZMod p) ^ 2 + 3 * (y : ZMod p) ^ 2 = 0 := by
+    exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).2 hd
   have hy : (y : ZMod p) = 0 := by
     by_contra hne
-    have hs : IsSquare (-3 : ZMod p) := by
-      refine ⟨(x : ZMod p) / y, ?_⟩
-      field_simp [hne]
-      linear_combination -h
-    exact ZMod.nonsquare_of_jacobiSym_eq_neg_one hj (by simpa using hs)
+    exact ZMod.nonsquare_of_jacobiSym_eq_neg_one hj
+      ⟨x / y, by push_cast; field_simp; linear_combination -h⟩
   have hx : (x : ZMod p) = 0 := by simpa [hy] using h
-  obtain ⟨u, hu⟩ := (ZMod.natCast_eq_zero_iff _ p).1 hx
-  obtain ⟨v, hv⟩ := (ZMod.natCast_eq_zero_iff _ p).1 hy
-  apply hp2
-  exact ⟨u ^ 2 + 3 * v ^ 2, by rw [hu, hv]; ring⟩
+  obtain ⟨u, rfl⟩ := (ZMod.intCast_zmod_eq_zero_iff_dvd x p).1 hx
+  obtain ⟨v, rfl⟩ := (ZMod.intCast_zmod_eq_zero_iff_dvd y p).1 hy
+  exact ⟨u ^ 2 + 3 * v ^ 2, by ring⟩
 
-private def candidates : List ℕ :=
-  [11, 17, 23, 29, 47, 71, 89, 101, 113, 149, 167, 233, 383, 389, 467, 641,
-   911, 1637, 1823, 51839, 67409, 104549, 150779]
+theorem pp : Nat.Prime 28662666283 :=
+  lucas_primality _ 5 (by reduce_mod_char) fun q hq hd => by
+    obtain ⟨r, hr, hqr⟩ :=
+      (Prime.dvd_prod_iff (L := [2, 3, 3, 113, 151, 93323]) hq.prime).1 hd
+    have hr' : r.Prime := by fin_cases hr <;> norm_num
+    rw [(Nat.prime_dvd_prime_iff_eq hq hr').1 hqr]
+    fin_cases hr <;> norm_num <;> reduce_mod_char <;> decide
 
-private theorem prime_obstruction {q : ℕ} (hq : q ∈ candidates) :
-    q.Prime ∧ jacobiSym (-3) q = -1 := by
-  simp only [candidates, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> norm_num
+/-- For each `z < 31`, a prime dividing `28662666283 - 15 * 2 ^ z` exactly once. -/
+def w : Fin 31 → ℕ :=
+  ![641, 467, 1823, 149, 11, 23, 233, 51839, 89, 389, 101, 150779, 17, 47, 11, 167, 23, 29,
+    67409, 89, 17, 113, 383, 1637, 11, 911, 104549, 23, 17, 71, 89]
 
-/- Every possible exponent has a prime that divides the remainder exactly once. -/
-private theorem finite_check : ∀ z : Fin 31,
-    let r := 28662666283 - 15 * 2 ^ z.val
-    candidates.any (fun q => decide (q ∣ r ∧ ¬ q^2 ∣ r)) = true := by
+theorem wp (k : Fin 31) : (w k).Prime ∧ jacobiSym (-3) (w k) = -1 := by
+  fin_cases k <;> norm_num [w]
+
+theorem wd : ∀ k : Fin 31, ((w k : ℤ) ∣ 28662666283 - 15 * 2 ^ (k : ℕ)) ∧
+    ¬ ((w k : ℤ) ^ 2 ∣ 28662666283 - 15 * 2 ^ (k : ℕ)) := by
   decide +kernel
 
-theorem no_representation (x y z : ℕ) :
-    x^2 + 3*y^2 + 15*2^z ≠ 28662666283 := by
-  intro he
-  have hz : z < 31 := by
-    by_contra! hlarge
-    have hpow := Nat.pow_le_pow_right (by decide : 0 < 2) hlarge
-    change 2147483648 ≤ 2^z at hpow
-    omega
-  have heq : 28662666283 - 15*2^z = x^2 + 3*y^2 := by omega
-  obtain ⟨q, hq, hdiv⟩ := List.any_eq_true.mp (finite_check ⟨z, hz⟩)
-  have hcert : q ∣ 28662666283 - 15*2^z ∧ ¬ q^2 ∣ 28662666283 - 15*2^z :=
-    of_decide_eq_true hdiv
-  have hprime := prime_obstruction hq
-  exact bad_norm hprime.1 hprime.2 hcert.1 hcert.2 x y heq.symm
+end OMA.D301534
 
-end SunThree
-
+open OMA.D301534 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a301534.main) := by
-  intro conjecture
-  obtain ⟨x, y, z, he⟩ :=
-    conjecture 28662666283 SunThree.witnessPrime (by decide) (by decide)
-  exact SunThree.no_representation x y z he
+  intro h
+  obtain ⟨x, y, z, he⟩ := h _ pp (by norm_num) (by norm_num)
+  by_cases hz : z < 31
+  · obtain ⟨h1, h2⟩ := wd ⟨z, hz⟩
+    have e : (x : ℤ) ^ 2 + 3 * (y : ℤ) ^ 2 = 28662666283 - 15 * 2 ^ z := by
+      have := congrArg (Nat.cast : ℕ → ℤ) he
+      push_cast at this
+      linarith
+    rw [← e] at h1 h2
+    exact h2 (sq _ (wp _).1 (wp _).2 x y h1)
+  · have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (not_lt.1 hz)
+    omega

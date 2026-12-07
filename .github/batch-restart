@@ -31,3 +31,22 @@ watchdog restart 2026-12-05T16:16:01Z
 watchdog restart 2026-12-05T19:49:16Z
 watchdog restart 2026-12-05T20:36:54Z
 watchdog 2026-12-06T00:06:07Z
+watchdog 2026-12-06T03:49:07Z
+watchdog 2026-12-06T04:15:18Z
+watchdog 2026-12-06T04:35:51Z
+watchdog 2026-12-06T08:18:42Z
+watchdog 2026-12-06T10:06:15Z no batch commit since 09:04
+watchdog 2026-12-06T11:36:39Z no batch commit since 10:32
+watchdog 2026-12-06T11:46:14Z second restart, no batch commit since 10:32
+watchdog 2026-12-06T11:56:01Z third restart, no batch commit since 10:32
+watchdog 2026-12-06T12:05:52Z fourth restart, no batch commit since 10:32
+watchdog 2026-12-06T12:16:13Z fifth restart, no batch commit since 10:32
+2026-12-06T15:30:14Z watchdog: no [batch] commit since 14:20
+2026-12-06T15:46:54Z watchdog: still no [batch] commit since 14:20 (second push)
+2026-12-06T15:56:01Z watchdog: no [batch] commit since 14:20 (third push)
+watchdog restart 2026-12-06T16:07:15Z
+watchdog restart 2026-12-06T16:16:05Z
+watchdog restart 2026-12-06T16:25:37Z
+watchdog restart 2026-12-06T16:37:05Z
+watchdog restart 2026-12-06T16:58:58Z
+watchdog restart 2026-12-06T17:05:48Z

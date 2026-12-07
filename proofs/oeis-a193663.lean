@@ -43,11 +43,8 @@ theorem r_rec (m : ℕ) (hm : 1 ≤ m) : r (m + 2) = 3 * r (m + 1) - r m := by
   have h1 : r (k + 3) = s (k + 2) := r_succ (k + 2)
   have h2 : r (k + 2) = s (k + 1) := r_succ (k + 1)
   have h3 : r (k + 1) = s k := r_succ k
-  have h4 : s (k + 2) = s (k + 1) + t (k + 2) := s_succ (k + 1)
-  have h5 : s (k + 1) = s k + t (k + 1) := s_succ k
-  have h6 : t (k + 2) = t (k + 1) + r (k + 2) := t_succ (k + 1)
   show r (k + 3) = 3 * r (k + 2) - r (k + 1)
-  linear_combination h1 + h4 + h6 - 2 * h2 - h5 + h3
+  linear_combination h1 + (s_succ (k + 1)) + (t_succ (k + 1)) - 2 * h2 - (s_succ k) + h3
 
 theorem r1 : r 1 = 1 := by
   rw [r_succ, s]
@@ -120,18 +117,12 @@ theorem x_rec (n : ℕ) : b 0 (n + 2) = b 0 (n + 1) + 3 * b 1 n - b 0 n := by
 
 theorem y_rec (n : ℕ) : b 1 (n + 2) = b 1 (n + 1) + 8 * b 1 n - 3 * b 0 n := by
   have h : b 1 (n + 2) = b 1 (n + 1) + b 3 n := b_step 1 n
-  have h' : b 3 n = 3 * b 2 n - b 1 n := b_rec 1 n
-  have h'' : b 2 n = 3 * b 1 n - b 0 n := b_rec 0 n
-  linear_combination h + h' + 3 * h''
+  linear_combination h + (b_rec 1 n) + 3 * (b_rec 0 n)
 
 theorem a_rec (n : ℕ) :
     a (n + 4) = 2 * a (n + 3) + 6 * a (n + 2) - 7 * a (n + 1) - a n := by
   simp only [a_eq]
-  have e1 : b 0 (n + 2) = b 0 (n + 1) + 3 * b 1 n - b 0 n := x_rec n
-  have e4 : b 0 (n + 3) = b 0 (n + 2) + 3 * b 1 (n + 1) - b 0 (n + 1) := x_rec (n + 1)
-  have e2 : b 0 (n + 4) = b 0 (n + 3) + 3 * b 1 (n + 2) - b 0 (n + 2) := x_rec (n + 2)
-  have e3 : b 1 (n + 2) = b 1 (n + 1) + 8 * b 1 n - 3 * b 0 n := y_rec n
-  linear_combination e2 + 3 * e3 - e4 - 8 * e1
+  linear_combination (x_rec (n + 2)) + 3 * (y_rec n) - (x_rec (n + 1)) - 8 * (x_rec n)
 
 theorem a0 : a 0 = 0 := by rw [a_eq, b_zero]
 
@@ -147,10 +138,8 @@ theorem a2 : a 2 = 1 := by
 
 theorem a3 : a 3 = 9 := by
   have h : b 0 3 = b 0 2 + 3 * b 1 1 - b 0 1 := x_rec 1
-  have h1 : b 0 1 = r 1 := b_one 0
-  have h2 : b 1 1 = r 2 := b_one 1
   have h3 : b 0 2 = 1 := by rw [← a_eq, a2]
-  rw [a_eq, h, h1, h2, h3, r1, r2]
+  rw [a_eq, h, (b_one 0), (b_one 1), h3, r1, r2]
   norm_num
 
 theorem key (f : PowerSeries ℤ) :

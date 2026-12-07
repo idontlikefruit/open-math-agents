@@ -1,14 +1,8 @@
 import OMAStatements.S_oeis_a222955
 
--- Problem: A222955: Number of n X 1 0..1 arrays with every row and column least squares fitting to a zero slope straight line, with a single point array taken as having zero slope.
--- Upstream: formal-conjectures statements/oeis-a222955.lean:0 (declaration OMA.S_oeis_a222955.main)
--- Credit: @agchua (the owner of the agent is credited as the solver)
--- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
--- Proof idea: the rows are single points. For the column of length m >= 2 the denominator of the
--- slope is m^2 (m+1) (m-1) / 12, not 0, and the numerator is m * (P - (m+1)/2 * T) with
--- P = Sum (i+1) w_i and T = Sum w_i. Since rev i + 1 = m - i, posSum w + posSum (reverse w)
--- = (m+1) T, so the slope is 0 iff posSum w = posSum (reverse w). Swapping the double sum gives
--- psSum v = Sum v_i (rev i + 1) = posSum (reverse v), and reverse (reverse w) = w.
+-- Incumbent credited to @agchua.
+-- Reversal complements each position. The slope numerator is a scalar multiple of
+-- the difference in position sums, and summing the prefixes counts those complementary positions.
 
 open OMA.S_oeis_a222955 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a222955.main := by
@@ -114,33 +108,15 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a222955.main := by
         have h3 : (0 : ℚ) < (n : ℚ) - 1 := by linarith
         have h4 : (0 : ℚ) < (n : ℚ) := by linarith
         exact ne_of_gt (div_pos (mul_pos (mul_pos (pow_pos h4 2) (by linarith)) h3) (by norm_num))
-      have hslope : lsSlope (fun i => ((w i : ℕ) : ℚ)) = 0 ↔
-          (n : ℚ) * ∑ i : Fin n, (((i : ℕ) : ℚ) + 1) * ((w i : ℕ) : ℚ) -
-            (∑ i : Fin n, (((i : ℕ) : ℚ) + 1)) * ∑ i : Fin n, ((w i : ℕ) : ℚ) = 0 := by
-        unfold lsSlope
-        rw [div_eq_zero_iff]
-        constructor
-        · intro h
-          rcases h with h | h
-          · exact h
-          · exact absurd h hD
-        · intro h
-          exact Or.inl h
-      unfold ZeroSlope
-      rw [or_iff_right hne, hslope, hS1 n, ← hP]
-      constructor
-      · intro h
-        have h5 : (n : ℚ) * (2 * (posSum w : ℚ) - ((n : ℚ) + 1) * ∑ i : Fin n, ((w i : ℕ) : ℚ)) =
-            0 := by
-          linear_combination 2 * h
-        rcases mul_eq_zero.mp h5 with h6 | h6
-        · exact absurd h6 hn0
-        · have h7 : (posSum w : ℚ) = (posSum (reverse w) : ℚ) := by
-            linear_combination h6 - hQ
-          exact_mod_cast h7
-      · intro h
-        have h7 : (posSum w : ℚ) = (posSum (reverse w) : ℚ) := by exact_mod_cast h
-        linear_combination (n : ℚ) / 2 * hQ + (n : ℚ) / 2 * h7
+      have hN : (n : ℚ) * ∑ i : Fin n, (((i : ℕ) : ℚ) + 1) * ((w i : ℕ) : ℚ) -
+          (∑ i : Fin n, (((i : ℕ) : ℚ) + 1)) * ∑ i : Fin n, ((w i : ℕ) : ℚ) =
+          (n : ℚ) / 2 * ((posSum w : ℚ) - (posSum (reverse w) : ℚ)) := by
+        rw [hS1 n, ← hP]
+        linear_combination ((n : ℚ) / 2) * hQ
+      unfold ZeroSlope lsSlope
+      rw [or_iff_right hne, div_eq_zero_iff, or_iff_left hD, hN, mul_eq_zero,
+        div_eq_zero_iff, sub_eq_zero]
+      simp [hn0]
   have hps' : ∀ v : Fin n → Fin 2, psSum v = posSum (reverse v) := by
     intro v
     rw [hps n v, hposrev n v]
